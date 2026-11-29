@@ -1,7 +1,7 @@
 namespace Shift.Core;
 
 /// <summary>
-/// Small helpers for health values. The full Health system is built in issue #4.
+/// Small helpers for health values. Used by <see cref="Health"/>.
 /// </summary>
 public static class HealthMath
 {

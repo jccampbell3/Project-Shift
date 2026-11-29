@@ -49,3 +49,4 @@ dotnet test
 - Created the Godot project in `Game/`, referencing Core.
 - Added player movement (run, jump, gravity) with `MovementStats`, a follow camera, and a test level.
 - Added the hub overworld (`Hub.tscn`) as the start scene, with `AreaLoader` and an `AreaManager` autoload for adding areas; removed the old test level.
+- Added a Core `Health` class with clamped damage and healing, `Damaged` and `Died` events, and unit tests.
