@@ -38,6 +38,7 @@ dotnet test
 |---|---|
 | A / D | Move left / right |
 | Space | Jump |
+| Left mouse click | Attack (aims at the mouse) |
 
 ## Changelog
 
@@ -50,3 +51,4 @@ dotnet test
 - Added player movement (run, jump, gravity) with `MovementStats`, a follow camera, and a test level.
 - Added the hub overworld (`Hub.tscn`) as the start scene, with `AreaLoader` and an `AreaManager` autoload for adding areas; removed the old test level.
 - Added a Core `Health` class with clamped damage and healing, `Damaged` and `Died` events, and unit tests.
+- Added a mouse-aimed melee attack (left click) with a placeholder sword, cooldown, and one hit per target per swing; Core `MeleeStats`, `MeleeAttack`, and `MeleeArc` with unit tests; a `HealthComponent` node and a training dummy in the hub.
