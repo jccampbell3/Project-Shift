@@ -2,11 +2,16 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The player character. Handles running, gravity, jumping, and the melee swing.
-/// All tuning numbers come from <see cref="MovementStats"/> and <see cref="MeleeStats"/> in Shift.Core.
+/// The player character. Handles running, gravity, jumping, the melee swing, and taking hits.
+/// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
+/// and <see cref="Shift.Core.Invulnerability"/> in Shift.Core.
 /// </summary>
 public partial class Player : CharacterBody2D
 {
+    // How many times per second the sprite blinks while invulnerable.
+    private const float BlinkRate = 12f;
+
+    private ColorRect _sprite = null!;
     private Node2D _swordPivot = null!;
     private ColorRect _sword = null!;
     private Area2D _hitbox = null!;
@@ -25,8 +30,16 @@ public partial class Player : CharacterBody2D
     /// <summary>The melee swing: timing, cooldown, and one hit per target per swing.</summary>
     public MeleeAttack Melee { get; private set; } = new(new MeleeStats());
 
+    /// <summary>The player's health. Enemies hurt the player through <see cref="TryTakeHit"/>.</summary>
+    public HealthComponent Health { get; private set; } = null!;
+
+    /// <summary>The window after a hit where more hits are ignored.</summary>
+    public Invulnerability Invulnerability { get; } = new();
+
     public override void _Ready()
     {
+        _sprite = GetNode<ColorRect>("Sprite");
+        Health = GetNode<HealthComponent>(nameof(HealthComponent));
         _swordPivot = GetNode<Node2D>("SwordPivot");
         _sword = GetNode<ColorRect>("SwordPivot/Sword");
         _hitbox = GetNode<Area2D>("SwordPivot/Hitbox");
@@ -59,6 +72,32 @@ public partial class Player : CharacterBody2D
         MoveAndSlide();
 
         UpdateMelee((float)delta);
+        UpdateInvulnerability((float)delta);
+    }
+
+    /// <summary>
+    /// Deals <paramref name="damage"/> to the player unless they're still invulnerable from the last hit.
+    /// A hit that lands starts a new invulnerability window. Returns true if the hit landed.
+    /// </summary>
+    public bool TryTakeHit(int damage)
+    {
+        if (Health.Health.IsDead || !Invulnerability.TryHit())
+        {
+            return false;
+        }
+
+        Health.Health.TakeDamage(damage);
+        GD.Print($"Player hit for {damage}. Health: {Health.Health.CurrentHealth}/{Health.Health.MaxHealth}");
+        return true;
+    }
+
+    private void UpdateInvulnerability(float delta)
+    {
+        Invulnerability.Update(delta);
+
+        // Blink by fading the sprite on and off while hits are being ignored.
+        bool dim = Invulnerability.IsActive && (int)(Invulnerability.TimeLeft * BlinkRate) % 2 == 0;
+        _sprite.Modulate = dim ? new Color(1, 1, 1, 0.3f) : Colors.White;
     }
 
     private void UpdateMelee(float delta)
