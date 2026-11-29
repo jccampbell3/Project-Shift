@@ -1,0 +1,86 @@
+namespace Shift.Core;
+
+/// <summary>
+/// Tracks the health of anything that can be hurt, such as the player or an enemy.
+/// Health always stays between 0 and <see cref="MaxHealth"/>. Once health reaches 0
+/// the owner is dead: <see cref="Died"/> fires once, and later damage or healing does nothing.
+/// This class has no Godot references.
+/// </summary>
+public sealed class Health
+{
+    /// <summary>Creates a health pool that starts full.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxHealth"/> is 0 or less.</exception>
+    public Health(int maxHealth)
+    {
+        if (maxHealth <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxHealth), maxHealth, "Max health must be greater than 0.");
+        }
+
+        MaxHealth = maxHealth;
+        CurrentHealth = maxHealth;
+    }
+
+    /// <summary>The most health this pool can hold.</summary>
+    public int MaxHealth { get; }
+
+    /// <summary>The health left right now, from 0 to <see cref="MaxHealth"/>.</summary>
+    public int CurrentHealth { get; private set; }
+
+    /// <summary>True once health has reached 0.</summary>
+    public bool IsDead => CurrentHealth == 0;
+
+    /// <summary>
+    /// Fires after damage is taken. The value is the damage actually taken,
+    /// which can be less than the amount passed in when health runs out.
+    /// </summary>
+    public event Action<int>? Damaged;
+
+    /// <summary>Fires once, when health first reaches 0.</summary>
+    public event Action? Died;
+
+    /// <summary>Lowers health by <paramref name="amount"/>. Does nothing if already dead or the amount is 0.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="amount"/> is negative.</exception>
+    public void TakeDamage(int amount)
+    {
+        ThrowIfNegative(amount);
+
+        if (IsDead || amount == 0)
+        {
+            return;
+        }
+
+        int before = CurrentHealth;
+        CurrentHealth = HealthMath.Clamp(CurrentHealth - amount, MaxHealth);
+
+        Damaged?.Invoke(before - CurrentHealth);
+
+        if (IsDead)
+        {
+            Died?.Invoke();
+        }
+    }
+
+    /// <summary>Raises health by <paramref name="amount"/>, up to <see cref="MaxHealth"/>. Does nothing if dead.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="amount"/> is negative.</exception>
+    public void Heal(int amount)
+    {
+        ThrowIfNegative(amount);
+
+        if (IsDead)
+        {
+            return;
+        }
+
+        // Add only the room left below max, so a huge amount can't overflow int.
+        CurrentHealth = HealthMath.Clamp(CurrentHealth + Math.Min(amount, MaxHealth - CurrentHealth), MaxHealth);
+    }
+
+    private static void ThrowIfNegative(int amount)
+    {
+        if (amount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Amount cannot be negative.");
+        }
+    }
+}
