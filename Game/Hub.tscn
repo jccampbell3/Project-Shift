@@ -1,7 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://TrainingDummy.tscn" id="3_dummy"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -221,6 +222,9 @@ offset_right = 60.0
 offset_bottom = -100.0
 text = "Rift (coming soon)"
 horizontal_alignment = 1
+
+[node name="TrainingDummy" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(150, 76)
 
 [node name="KillZone" type="Area2D" parent="."]
 position = Vector2(0, 800)
