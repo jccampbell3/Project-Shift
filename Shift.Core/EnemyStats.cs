@@ -9,10 +9,12 @@ public sealed record EnemyStats
     public const int DefaultMaxHealth = 30;
     public const int DefaultContactDamage = 10;
     public const float DefaultPatrolSpeed = 60f;
+    public const int DefaultKillXp = CombatSkill.DefaultKillXp;
 
     private readonly int _maxHealth = DefaultMaxHealth;
     private readonly int _contactDamage = DefaultContactDamage;
     private readonly float _patrolSpeed = DefaultPatrolSpeed;
+    private readonly int _killXp = DefaultKillXp;
 
     /// <summary>Health the enemy starts with. Must be greater than 0.</summary>
     public int MaxHealth
@@ -56,6 +58,21 @@ public sealed record EnemyStats
             }
 
             _patrolSpeed = value;
+        }
+    }
+
+    /// <summary>Combat XP the player earns for defeating this enemy.</summary>
+    public int KillXp
+    {
+        get => _killXp;
+        init
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(KillXp), value, "Kill XP cannot be negative.");
+            }
+
+            _killXp = value;
         }
     }
 }

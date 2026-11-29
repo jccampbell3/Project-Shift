@@ -19,6 +19,9 @@ public partial class Enemy : CharacterBody2D
     [Export] public int ContactDamage { get; set; } = EnemyStats.DefaultContactDamage;
     [Export] public float PatrolSpeed { get; set; } = EnemyStats.DefaultPatrolSpeed;
 
+    /// <summary>Combat XP the player earns for defeating this enemy.</summary>
+    [Export] public int KillXp { get; set; } = EnemyStats.DefaultKillXp;
+
     /// <summary>1 to start walking right, -1 to start walking left.</summary>
     [Export(PropertyHint.Enum, "Left:-1,Right:1")] public int StartDirection { get; set; } = 1;
 
@@ -47,7 +50,7 @@ public partial class Enemy : CharacterBody2D
 
     public override void _Ready()
     {
-        Stats = new EnemyStats { MaxHealth = MaxHealth, ContactDamage = ContactDamage, PatrolSpeed = PatrolSpeed };
+        Stats = new EnemyStats { MaxHealth = MaxHealth, ContactDamage = ContactDamage, PatrolSpeed = PatrolSpeed, KillXp = KillXp };
         Patrol = new Patrol(StartDirection);
 
         _ledgeRay = GetNode<RayCast2D>("LedgeRay");
