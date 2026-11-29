@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Game</RootNamespace>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Game logic lives in Core (no Godot dependency) so it can be unit tested. -->
+    <ProjectReference Include="..\Shift.Core\Shift.Core.csproj" />
+  </ItemGroup>
+</Project>

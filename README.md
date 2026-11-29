@@ -1,3 +1,42 @@
 # Project Shift
 
-CIDM4390 final project.
+A 2D side-scrolling roguelike built with Godot 4 (.NET) and C#.
+
+Explore an open overworld, gather resources, and level up your skills. Then step through rifts that shift you into procedurally generated levels full of enemies, loot, and a mini-boss. Escape with your haul, or die and lose everything you carry.
+
+## Requirements
+
+- Godot 4.7.2, .NET edition
+- .NET 8 SDK
+
+## Project Structure
+
+| Folder | Purpose |
+|---|---|
+| `Shift.Core/` | Game logic (no Godot dependency) |
+| `Shift.Tests/` | xUnit tests for Core |
+| `Game/` | Godot project: scenes, scripts, and assets |
+
+## Build and Test
+
+From the repository root:
+
+```powershell
+dotnet build
+dotnet test
+```
+
+## Run the Game
+
+1. Open the Godot 4.7.2 .NET editor.
+2. Choose **Import**, then select `Game/project.godot`.
+3. Press **F5** to build and run.
+
+## Changelog
+
+- Initialized the repository with a README.
+- Added `global.json` to pin the .NET 8 SDK.
+- Added `.gitignore` for .NET and Godot build files.
+- Created `Shift.Core` (game logic) and `Shift.Tests` (xUnit) in `Shift.sln`.
+- Added `HealthMath.Clamp` with unit tests.
+- Created the Godot project in `Game/`, referencing Core.
