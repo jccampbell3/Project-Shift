@@ -52,3 +52,4 @@ dotnet test
 - Added the hub overworld (`Hub.tscn`) as the start scene, with `AreaLoader` and an `AreaManager` autoload for adding areas; removed the old test level.
 - Added a Core `Health` class with clamped damage and healing, `Damaged` and `Died` events, and unit tests.
 - Added a mouse-aimed melee attack (left click) with a placeholder sword, cooldown, and one hit per target per swing; Core `MeleeStats`, `MeleeAttack`, and `MeleeArc` with unit tests; a `HealthComponent` node and a training dummy in the hub.
+- Added a basic patrolling enemy that turns at walls and ledges, hurts the player on contact, flashes when hit, and leaves a placeholder coin drop on death; player health with a 1 s invulnerability window; Core `EnemyStats`, `Patrol`, and `Invulnerability` with unit tests; named World/Player/Enemy collision layers.
