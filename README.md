@@ -32,6 +32,13 @@ dotnet test
 2. Choose **Import**, then select `Game/project.godot`.
 3. Press **F5** to build and run.
 
+## Controls
+
+| Key | Action |
+|---|---|
+| A / D | Move left / right |
+| Space | Jump |
+
 ## Changelog
 
 - Initialized the repository with a README.
@@ -40,3 +47,4 @@ dotnet test
 - Created `Shift.Core` (game logic) and `Shift.Tests` (xUnit) in `Shift.sln`.
 - Added `HealthMath.Clamp` with unit tests.
 - Created the Godot project in `Game/`, referencing Core.
+- Added player movement (run, jump, gravity) with `MovementStats`, a follow camera, and a test level.
