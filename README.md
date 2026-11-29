@@ -53,3 +53,4 @@ dotnet test
 - Added a Core `Health` class with clamped damage and healing, `Damaged` and `Died` events, and unit tests.
 - Added a mouse-aimed melee attack (left click) with a placeholder sword, cooldown, and one hit per target per swing; Core `MeleeStats`, `MeleeAttack`, and `MeleeArc` with unit tests; a `HealthComponent` node and a training dummy in the hub.
 - Added a basic patrolling enemy that turns at walls and ledges, hurts the player on contact, flashes when hit, and leaves a placeholder coin drop on death; player health with a 1 s invulnerability window; Core `EnemyStats`, `Patrol`, and `Invulnerability` with unit tests; named World/Player/Enemy collision layers.
+- Added a Core skill and XP system: `XpCurve` (exponential, steeper from level 15), `Skill` with multi-level-up `AddXp`, a `LeveledUp` event, a level cap of 15 that can be unlocked to 20, and a tiered `GetBonus`; `SkillSet` to hold skills by name; unit tests.
