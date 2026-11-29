@@ -12,6 +12,21 @@ public class EnemyStatsTests
         Assert.Equal(EnemyStats.DefaultMaxHealth, stats.MaxHealth);
         Assert.Equal(EnemyStats.DefaultContactDamage, stats.ContactDamage);
         Assert.Equal(EnemyStats.DefaultPatrolSpeed, stats.PatrolSpeed);
+        Assert.Equal(EnemyStats.DefaultKillXp, stats.KillXp);
+    }
+
+    [Fact]
+    public void CustomKillXp_IsKept()
+    {
+        var stats = new EnemyStats { KillXp = 0 };
+
+        Assert.Equal(0, stats.KillXp);
+    }
+
+    [Fact]
+    public void NegativeKillXp_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EnemyStats { KillXp = -1 });
     }
 
     [Fact]

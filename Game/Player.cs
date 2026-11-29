@@ -2,9 +2,9 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The player character. Handles running, gravity, jumping, the melee swing, and taking hits.
+/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, and skills.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
-/// and <see cref="Shift.Core.Invulnerability"/> in Shift.Core.
+/// <see cref="Shift.Core.Invulnerability"/> and <see cref="CombatSkill"/> in Shift.Core.
 /// </summary>
 public partial class Player : CharacterBody2D
 {
@@ -35,6 +35,21 @@ public partial class Player : CharacterBody2D
 
     /// <summary>The window after a hit where more hits are ignored.</summary>
     public Invulnerability Invulnerability { get; } = new();
+
+    /// <summary>All of the player's skills.</summary>
+    public SkillSet Skills { get; } = new();
+
+    /// <summary>The Combat skill. It earns XP by hitting and defeating enemies and scales melee damage.</summary>
+    public CombatSkill Combat { get; }
+
+    public Player()
+    {
+        Combat = CombatSkill.AddTo(Skills);
+        Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
+    }
+
+    /// <summary>The damage one sword hit deals right now: the base melee damage scaled by Combat level.</summary>
+    public int MeleeDamage => Combat.ScaleMelee(Melee.Stats).Damage;
 
     public override void _Ready()
     {
@@ -156,11 +171,35 @@ public partial class Player : CharacterBody2D
             }
 
             HealthComponent? health = HealthComponent.FindOn(body);
-            if (health != null && Melee.TryRegisterHit(body))
+            if (health == null || health.Health.IsDead || !Melee.TryRegisterHit(body))
             {
-                health.Health.TakeDamage(Melee.Stats.Damage);
+                continue;
+            }
+
+            health.Health.TakeDamage(MeleeDamage);
+
+            // Only real enemies give Combat XP, so the training dummy can't be farmed.
+            if (body is Enemy enemy)
+            {
+                AwardCombatXp(enemy, killed: health.Health.IsDead);
             }
         }
+    }
+
+    /// <summary>A small amount of XP for the hit, plus the enemy's kill reward if the hit defeated it.</summary>
+    private void AwardCombatXp(Enemy enemy, bool killed)
+    {
+        Combat.AwardHit();
+        int gained = CombatSkill.XpPerHit;
+
+        if (killed)
+        {
+            Combat.AwardKill(enemy.Stats.KillXp);
+            gained += enemy.Stats.KillXp;
+        }
+
+        Skill skill = Combat.Skill;
+        GD.Print($"+{gained} Combat XP. Combat {skill.Level}: {skill.Xp}/{skill.XpToNextLevel} XP, melee damage {MeleeDamage}");
     }
 
     /// <summary>
