@@ -5,12 +5,12 @@ using Shift.Core;
 /// The player character. Handles running, gravity, jumping, the dash, climbing, the hub teleport, the melee swing,
 /// taking hits, skills, gathering, and opening the bank.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="DashStats"/>, <see cref="ClimbStats"/>,
-/// <see cref="MeleeStats"/>, <see cref="Shift.Core.Invulnerability"/>, <see cref="Shift.Core.HubTeleport"/>,
+/// <see cref="MeleeStats"/>, <see cref="RangedStats"/>, <see cref="Shift.Core.Invulnerability"/>, <see cref="Shift.Core.HubTeleport"/>,
 /// <see cref="CombatSkill"/>, <see cref="MiningSkill"/>, <see cref="ForagingSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
 /// </summary>
 /// <remarks>
 /// Controls: A/D run, Space jump, W/S climb (on vines and ladders), Shift dash toward the held keys,
-/// H hub teleport, E interact, left click swing.
+/// H hub teleport, E interact, left click swing, right click shoot.
 /// </remarks>
 public partial class Player : CharacterBody2D
 {
@@ -64,6 +64,15 @@ public partial class Player : CharacterBody2D
 
     /// <summary>The melee swing: timing, cooldown, and one hit per target per swing.</summary>
     public MeleeAttack Melee { get; private set; } = new(new MeleeStats());
+
+    /// <summary>The ranged shot (right click): its stats and cooldown.</summary>
+    public RangedAttack Ranged { get; private set; } = new(new RangedStats());
+
+    /// <summary>The scene spawned for each ranged shot (Projectile.tscn).</summary>
+    [Export] public PackedScene? ProjectileScene { get; set; }
+
+    // How far from the aim point at the shoulder a shot appears, so it starts just in front of the player.
+    private const float ShotSpawnDistance = 18f;
 
     /// <summary>The player's health. Enemies hurt the player through <see cref="TryTakeHit"/>.</summary>
     public HealthComponent Health { get; private set; } = null!;
@@ -123,6 +132,9 @@ public partial class Player : CharacterBody2D
     /// <summary>The weapon upgrade track bought in the hub shop. Stored in <see cref="GameState"/>.</summary>
     public UpgradeTrack Weapon => GameState.Instance.Weapon;
 
+    /// <summary>The ranged weapon track bought in the hub shop. Stored in <see cref="GameState"/>.</summary>
+    public UpgradeTrack RangedWeapon => GameState.Instance.RangedWeapon;
+
     /// <summary>The armor track in <see cref="GameState"/>. Its tier adds to <see cref="BaseMaxHealth"/>.</summary>
     public UpgradeTrack Armor => GameState.Instance.Armor;
 
@@ -144,6 +156,13 @@ public partial class Player : CharacterBody2D
     /// </summary>
     public int MeleeDamage =>
         Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus + PowerUps.BonusDamage)).Damage;
+
+    /// <summary>
+    /// The damage one ranged shot deals right now: the base shot damage plus the ranged weapon tier's bonus,
+    /// then scaled by Combat level. Damage power-ups are melee only.
+    /// </summary>
+    public int RangedDamage =>
+        Combat.ScaleRanged(Ranged.Stats.WithBonusDamage(RangedWeapon.CurrentBonus)).Damage;
 
     /// <summary>
     /// How fast the player runs right now: the base run speed scaled by Agility level (up to its cap),
@@ -204,7 +223,7 @@ public partial class Player : CharacterBody2D
         }
 
         _hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
-        _hud.BindAbilities(Dash, HubTeleport);
+        _hud.BindAbilities(Dash, HubTeleport, Ranged);
         _hud.Visible = !IsBusy;
         BusyChanged += busy => _hud.Visible = !busy;
     }
@@ -320,6 +339,7 @@ public partial class Player : CharacterBody2D
         }
 
         UpdateMelee(dt);
+        UpdateRanged(dt);
         UpdateInvulnerability(dt);
         UpdateAnimation(dt);
         UpdateChannelBar();
@@ -761,6 +781,49 @@ public partial class Player : CharacterBody2D
         return true;
     }
 
+    private void UpdateRanged(float delta)
+    {
+        Ranged.Update(delta);
+
+        if (!IsBusy && Input.IsActionJustPressed("ranged_attack"))
+        {
+            TryShootToward(GetGlobalMousePosition());
+        }
+    }
+
+    /// <summary>
+    /// Fires a projectile from the player's shoulder toward <paramref name="target"/> (a point in world space,
+    /// such as the mouse). Aiming at the player's own shoulder shoots the way they face.
+    /// Does nothing during the cooldown. Returns the new projectile, or null if nothing was fired.
+    /// </summary>
+    public PlayerProjectile? TryShootToward(Vector2 target)
+    {
+        Node? parent = GetParent();
+        if (ProjectileScene == null || parent == null || !Ranged.TryFire())
+        {
+            return null;
+        }
+
+        Vector2 origin = _swordPivot.GlobalPosition;
+        Vector2 direction = target - origin;
+        if (direction.LengthSquared() < 1f)
+        {
+            direction = new Vector2(_facing, 0f);
+        }
+
+        direction = direction.Normalized();
+        if (Mathf.Abs(direction.X) > 0.1f)
+        {
+            _facing = direction.X < 0f ? -1 : 1;
+        }
+
+        var projectile = ProjectileScene.Instantiate<PlayerProjectile>();
+        parent.AddChild(projectile);
+        RangedStats stats = Ranged.Stats with { Damage = RangedDamage };
+        projectile.Launch(origin + (direction * ShotSpawnDistance), direction, stats, ApplyHit);
+        return projectile;
+    }
+
     /// <summary>
     /// Damages every body touching the hitbox that has a <see cref="HealthComponent"/>.
     /// Checking overlaps each frame (instead of only the BodyEntered signal) also catches
@@ -782,18 +845,32 @@ public partial class Player : CharacterBody2D
                 continue;
             }
 
-            health.Health.TakeDamage(MeleeDamage);
+            ApplyHit(body, health, MeleeDamage);
+        }
+    }
 
-            // Only real enemies give Combat XP, so the training dummy can't be farmed.
-            if (body is Enemy enemy)
-            {
-                AwardCombatXp(enemy, killed: health.Health.IsDead);
-            }
-            else if (body is MiniBoss)
-            {
-                // Hit XP only. The boss gives its big kill bonus itself, with the loot roll.
-                Combat.AwardHit();
-            }
+    /// <summary>
+    /// Deals <paramref name="damage"/> from a sword swing or a ranged shot and gives the Combat XP for it.
+    /// Both attacks share this, so they reward the same way.
+    /// </summary>
+    private void ApplyHit(Node2D body, HealthComponent health, int damage)
+    {
+        if (health.Health.IsDead)
+        {
+            return;
+        }
+
+        health.Health.TakeDamage(damage);
+
+        // Only real enemies give Combat XP, so the training dummy can't be farmed.
+        if (body is Enemy enemy)
+        {
+            AwardCombatXp(enemy, killed: health.Health.IsDead);
+        }
+        else if (body is MiniBoss)
+        {
+            // Hit XP only. The boss gives its big kill bonus itself, with the loot roll.
+            Combat.AwardHit();
         }
     }
 
@@ -810,7 +887,7 @@ public partial class Player : CharacterBody2D
         }
 
         Skill skill = Combat.Skill;
-        GD.Print($"+{gained} Combat XP. Combat {skill.Level}: {skill.Xp}/{skill.XpToNextLevel} XP, melee damage {MeleeDamage}");
+        GD.Print($"+{gained} Combat XP. Combat {skill.Level}: {skill.Xp}/{skill.XpToNextLevel} XP, melee damage {MeleeDamage}, ranged damage {RangedDamage}");
     }
 
     /// <summary>

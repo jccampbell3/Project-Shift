@@ -75,4 +75,15 @@ public sealed class CombatSkill
         ArgumentNullException.ThrowIfNull(baseStats);
         return baseStats.WithDamageMultiplier((float)Skill.GetBonus());
     }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="baseStats"/> with projectile damage multiplied by the Combat bonus,
+    /// the same bonus melee gets. The base stats are not changed.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="baseStats"/> is null.</exception>
+    public RangedStats ScaleRanged(RangedStats baseStats)
+    {
+        ArgumentNullException.ThrowIfNull(baseStats);
+        return baseStats.WithDamageMultiplier((float)Skill.GetBonus());
+    }
 }

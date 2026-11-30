@@ -50,6 +50,9 @@ public partial class GameState : Node
     /// <summary>The weapon upgrade track. Its current tier adds flat melee damage. Not lost on death.</summary>
     public UpgradeTrack Weapon { get; } = WeaponTiers.CreateTrack();
 
+    /// <summary>The ranged weapon track. Its current tier adds flat projectile damage. Not lost on death.</summary>
+    public UpgradeTrack RangedWeapon { get; } = RangedTiers.CreateTrack();
+
     /// <summary>The armor upgrade track. Its current tier adds max health. Not lost on death.</summary>
     public UpgradeTrack Armor { get; } = ArmorTiers.CreateTrack();
 
@@ -65,7 +68,7 @@ public partial class GameState : Node
     /// </summary>
     public PowerUps PowerUps { get; } = new();
 
-    /// <summary>The hub shop. It sells the weapon, armor, tool and bag tracks.</summary>
+    /// <summary>The hub shop. It sells the weapon, ranged weapon, armor, tool and bag tracks.</summary>
     public Shop Shop { get; }
 
     /// <summary>
@@ -89,8 +92,9 @@ public partial class GameState : Node
 
     public GameState()
     {
-        Shop = new Shop(Weapon, Armor, Tools, Bag);
+        Shop = new Shop(Weapon, RangedWeapon, Armor, Tools, Bag);
         Weapon.Changed += () => GD.Print($"Bought {Weapon.CurrentName} (+{Weapon.CurrentBonus} melee damage).");
+        RangedWeapon.Changed += () => GD.Print($"Bought {RangedWeapon.CurrentName} (+{RangedWeapon.CurrentBonus} ranged damage).");
         Armor.Changed += () => GD.Print($"Bought {Armor.CurrentName} (+{Armor.CurrentBonus} max health).");
         Tools.Changed += () => GD.Print($"Bought {Tools.CurrentName} (+{Tools.CurrentBonus}% gather speed).");
         Bag.Changed += () =>
@@ -123,6 +127,7 @@ public partial class GameState : Node
         Bank.Changed += RequestSave;
         KeepSlots.Changed += RequestSave;
         Weapon.Changed += RequestSave;
+        RangedWeapon.Changed += RequestSave;
         Armor.Changed += RequestSave;
         Tools.Changed += RequestSave;
         Bag.Changed += RequestSave;
