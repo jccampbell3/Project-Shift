@@ -2,7 +2,7 @@
 
 A 2D side-scrolling roguelike built with Godot 4 (.NET) and C#.
 
-Explore an open overworld, gather resources, and level up your skills. Then step through rifts that shift you into procedurally generated levels full of enemies, loot, and a mini-boss. Escape with your haul, or die and lose everything you carry.
+Explore an open overworld, gather resources, and level up your skills. Then step through rifts that shift you into procedurally generated levels full of enemies, loot, and a mini-boss. Escape with your haul, or die and lose everything you carry and everything in the bank, except the few items in your keep slots.
 
 ## Requirements
 
@@ -66,3 +66,4 @@ dotnet test
 - Added rift room chunks and spawns: 8 placeholder room scenes in `Game/Rooms` (start, 5 middle, exit, boss) with a `RiftRoom` script and enemy/resource spawn markers; entering a rift now picks a seed, builds the level from `RiftGenerator`, lines rooms up end to end with Core `RoomPlacer`, fills spawn points with enemies and copper ore using Core `SpawnFiller`, and places rift exits before and after the boss room (33 new tests).
 - Added a Core weighted loot table: `LootEntry` (item, quantity range, weight), `LootTable` with a seeded `Roll` that picks entries by weight and can be reused for enemy drops, and a mini-boss table in `LootTables` with a very rare Void Blade at 1.5%; research notes in `docs/research/weighted-loot-tables.md` (28 new tests, including 10,000-roll drop-rate checks).
 - Added the rift mini-boss with dual exits: Core `MiniBossStats`, `BossAttackPattern` (telegraphed charge and jump slam that alternate) and `BossEncounter` (locked post-boss exit, one-time reward of a `LootTables.MiniBoss` roll plus 150 Combat XP); a Godot `MiniBoss` that spawns in the boss arena at a spot checked clear by Core `SpawnClearance`, one-way arena platforms so it never gets stuck under them, loot that drops as an `ItemPickup` (Core `LootPickup`) you walk into to collect, and a pre-boss exit that is always open while the post-boss exit stays locked until the boss is defeated.
+- Added the death penalty and keep slots: dying in a rift sends you back to the hub with full health, empties your inventory and the bank, and takes 30% (rounded down) of each skill's progress toward its next level without ever dropping a level; Core `KeepSlots` (3 slots that hold any item and survive death), `DeathPenalty`, `Bank.Clear`, `Inventory.TakeSlot`/`Clear` and `Skill.RemoveXp`; the bank screen gains a keep-slot column with Keep and Take buttons; the hub stays safe (44 new tests).

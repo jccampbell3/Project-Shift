@@ -24,7 +24,7 @@ public partial class Hub : Node2D
         {
             if (node is BankChest chest)
             {
-                chest.Opened += inventory => _bankPanel.Open(chest.Bank, inventory, _player);
+                chest.Opened += inventory => _bankPanel.Open(chest.Bank, inventory, GameState.Instance.KeepSlots, _player);
             }
         }
 

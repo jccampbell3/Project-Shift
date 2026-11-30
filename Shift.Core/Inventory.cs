@@ -151,6 +151,50 @@ public sealed class Inventory
     /// <summary>True when at least one of the item is in the inventory.</summary>
     public bool Contains(Item item) => Count(item) > 0;
 
+    /// <summary>
+    /// Empties one slot and returns what was in it, for example to move the whole stack somewhere else.
+    /// </summary>
+    /// <returns>The stack that was in the slot, or <c>null</c> if it was already empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> isn't a slot.</exception>
+    public ItemStack? TakeSlot(int index)
+    {
+        if (index < 0 || index >= _slots.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"Slot must be between 0 and {_slots.Count - 1}.");
+        }
+
+        ItemStack? taken = _slots[index];
+        if (taken is not null)
+        {
+            _slots[index] = null;
+            Changed?.Invoke();
+        }
+
+        return taken;
+    }
+
+    /// <summary>Empties every slot. The slot count stays the same.</summary>
+    /// <returns>Everything that was removed, in slot order.</returns>
+    public IReadOnlyList<ItemStack> Clear()
+    {
+        var removed = new List<ItemStack>();
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            if (_slots[i] is { } stack)
+            {
+                removed.Add(stack);
+                _slots[i] = null;
+            }
+        }
+
+        if (removed.Count > 0)
+        {
+            Changed?.Invoke();
+        }
+
+        return removed;
+    }
+
     /// <summary>Adds empty slots at the end, for example from a bag upgrade.</summary>
     public void AddSlots(int extraSlots)
     {

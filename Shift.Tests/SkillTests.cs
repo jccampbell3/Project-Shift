@@ -318,4 +318,41 @@ public class SkillTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Skill.LinearBonus(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => Skill.TieredBonus(0.05, -1, 0.3));
     }
+
+    // --- RemoveXp ---
+
+    [Fact]
+    public void RemoveXp_TakesXpFromProgress()
+    {
+        var skill = new Skill("Melee");
+        skill.AddXp(80);
+
+        int removed = skill.RemoveXp(30);
+
+        Assert.Equal(30, removed);
+        Assert.Equal(50, skill.Xp);
+        Assert.Equal(1, skill.Level);
+    }
+
+    [Fact]
+    public void RemoveXp_MoreThanProgress_StopsAtZeroAndKeepsLevel()
+    {
+        var skill = new Skill("Melee");
+        skill.AddXp(XpCurve.XpToNextLevel(1) + 10);
+        Assert.Equal(2, skill.Level);
+
+        int removed = skill.RemoveXp(500);
+
+        Assert.Equal(10, removed);
+        Assert.Equal(0, skill.Xp);
+        Assert.Equal(2, skill.Level);
+    }
+
+    [Fact]
+    public void RemoveXp_Negative_Throws()
+    {
+        var skill = new Skill("Melee");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => skill.RemoveXp(-1));
+    }
 }

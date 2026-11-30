@@ -255,24 +255,35 @@ public class BankTests
         Assert.Equal(5, bank.Count(Ore));
     }
 
-    // --- Death ---
+    // --- Clear ---
 
     [Fact]
-    public void BankedItems_SurviveLosingTheInventoryOnDeath()
+    public void Clear_EmptiesBankAndReturnsWhatWasRemoved()
     {
         var bank = new Bank();
         var inventory = InventoryWith(Ore, 10);
         inventory.Add(Log, 5);
         bank.Deposit(inventory, Ore, 10);
+        bank.Deposit(inventory, Log, 5);
+        int changes = 0;
+        bank.Changed += () => changes++;
 
-        // Dying loses whatever the player carried.
-        var health = new Health(10);
-        health.Died += () => inventory = new Inventory(5);
-        health.TakeDamage(10);
+        IReadOnlyList<ItemStack> removed = bank.Clear();
 
-        Assert.Equal(0, inventory.Count(Log));
-        Assert.Equal(10, bank.Count(Ore));
-        Assert.Equal(10, bank.Withdraw(inventory, Ore, 10));
+        Assert.Equal(new[] { new ItemStack(Ore, 10), new ItemStack(Log, 5) }, removed);
+        Assert.True(bank.IsEmpty);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Clear_EmptyBank_DoesNotRaiseChanged()
+    {
+        var bank = new Bank();
+        int changes = 0;
+        bank.Changed += () => changes++;
+
+        Assert.Empty(bank.Clear());
+        Assert.Equal(0, changes);
     }
 
     // --- Changed event ---

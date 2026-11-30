@@ -110,6 +110,27 @@ public partial class SceneTransition : Node
         });
     }
 
+    /// <summary>
+    /// Called when the player dies in a rift. Takes the death penalty, then fades out and sends the
+    /// player back to the hub. The hub builds a new Player, so they arrive with full health.
+    /// </summary>
+    public async void DieInRift()
+    {
+        if (IsTransitioning || !Travel.IsInRift)
+        {
+            return;
+        }
+
+        GameState.Instance.ApplyDeathPenalty();
+
+        ReturnPoint back = Travel.Exit();
+        await RunTransition(() =>
+        {
+            AreaManager.Instance.GoTo(back.AreaId);
+            return Error.Ok;
+        });
+    }
+
     /// <summary>Fades to black, runs the scene swap, waits for the new scene, then fades back in.</summary>
     private async Task RunTransition(System.Func<Error> swapScene)
     {

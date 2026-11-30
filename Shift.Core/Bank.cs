@@ -1,9 +1,9 @@
 namespace Shift.Core;
 
 /// <summary>
-/// Safe storage in the hub. Unlike the <see cref="Inventory"/>, it has no slots and no stack limit:
+/// Storage in the hub. Unlike the <see cref="Inventory"/>, it has no slots and no stack limit:
 /// each kind of item is one entry with a total amount. Items match by <see cref="Item.Id"/>.
-/// The bank belongs to the player's long-term progress, so nothing that happens in a rift touches it.
+/// Dying in a rift empties it through <see cref="DeathPenalty"/>; only <see cref="KeepSlots"/> survive.
 /// </summary>
 public sealed class Bank
 {
@@ -100,6 +100,20 @@ public sealed class Bank
 
     /// <summary>True when at least one of the item is in the bank.</summary>
     public bool Contains(Item item) => Count(item) > 0;
+
+    /// <summary>Empties the bank, for example on death.</summary>
+    /// <returns>Everything that was removed, in deposit order.</returns>
+    public IReadOnlyList<ItemStack> Clear()
+    {
+        var removed = _entries.ToList();
+        if (removed.Count > 0)
+        {
+            _entries.Clear();
+            Changed?.Invoke();
+        }
+
+        return removed;
+    }
 
     private void Store(Item item, int amount)
     {
