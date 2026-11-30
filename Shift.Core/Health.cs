@@ -21,8 +21,8 @@ public sealed class Health
         CurrentHealth = maxHealth;
     }
 
-    /// <summary>The most health this pool can hold.</summary>
-    public int MaxHealth { get; }
+    /// <summary>The most health this pool can hold. Armor upgrades raise it with <see cref="SetMaxHealth"/>.</summary>
+    public int MaxHealth { get; private set; }
 
     /// <summary>The health left right now, from 0 to <see cref="MaxHealth"/>.</summary>
     public int CurrentHealth { get; private set; }
@@ -95,6 +95,35 @@ public sealed class Health
             Healed?.Invoke(CurrentHealth - before);
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Changes <see cref="MaxHealth"/>, for example after buying armor. Raising it also adds the
+    /// same amount to current health, so new armor is felt straight away. Lowering it only trims
+    /// current health down to the new max. A dead pool stays at 0. Fires <see cref="Changed"/>
+    /// when anything changed.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="newMaxHealth"/> is 0 or less.</exception>
+    public void SetMaxHealth(int newMaxHealth)
+    {
+        if (newMaxHealth <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(newMaxHealth), newMaxHealth, "Max health must be greater than 0.");
+        }
+
+        if (newMaxHealth == MaxHealth)
+        {
+            return;
+        }
+
+        int gained = Math.Max(newMaxHealth - MaxHealth, 0);
+        MaxHealth = newMaxHealth;
+        if (!IsDead)
+        {
+            CurrentHealth = HealthMath.Clamp(CurrentHealth + gained, MaxHealth);
+        }
+
+        Changed?.Invoke();
     }
 
     private static void ThrowIfNegative(int amount)

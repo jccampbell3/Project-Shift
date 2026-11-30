@@ -300,4 +300,75 @@ public class HealthTests
 
         Assert.Equal(1, changed);
     }
+
+    [Fact]
+    public void SetMaxHealth_Raise_AddsTheGainToCurrentHealth()
+    {
+        var health = new Health(100);
+        health.TakeDamage(30);
+
+        health.SetMaxHealth(125);
+
+        Assert.Equal(125, health.MaxHealth);
+        Assert.Equal(95, health.CurrentHealth);
+    }
+
+    [Fact]
+    public void SetMaxHealth_Lower_TrimsCurrentHealthToNewMax()
+    {
+        var health = new Health(150);
+
+        health.SetMaxHealth(100);
+
+        Assert.Equal(100, health.MaxHealth);
+        Assert.Equal(100, health.CurrentHealth);
+    }
+
+    [Fact]
+    public void SetMaxHealth_Lower_KeepsCurrentHealthWhenItStillFits()
+    {
+        var health = new Health(150);
+        health.TakeDamage(100);
+
+        health.SetMaxHealth(100);
+
+        Assert.Equal(50, health.CurrentHealth);
+    }
+
+    [Fact]
+    public void SetMaxHealth_WhenDead_StaysAtZero()
+    {
+        var health = new Health(100);
+        health.TakeDamage(100);
+
+        health.SetMaxHealth(200);
+
+        Assert.Equal(200, health.MaxHealth);
+        Assert.Equal(0, health.CurrentHealth);
+        Assert.True(health.IsDead);
+    }
+
+    [Fact]
+    public void SetMaxHealth_FiresChanged_OnlyWhenMaxChanges()
+    {
+        var health = new Health(100);
+        int changed = 0;
+        health.Changed += () => changed++;
+
+        health.SetMaxHealth(100);
+        Assert.Equal(0, changed);
+
+        health.SetMaxHealth(125);
+        Assert.Equal(1, changed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void SetMaxHealth_ZeroOrNegative_Throws(int newMax)
+    {
+        var health = new Health(100);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => health.SetMaxHealth(newMax));
+    }
 }

@@ -16,6 +16,9 @@ public partial class ShopPanel : CanvasLayer
     private static readonly Dictionary<string, string> BonusLabels = new()
     {
         [WeaponTiers.TrackId] = "melee damage",
+        [ArmorTiers.TrackId] = "max health",
+        [ToolTiers.TrackId] = "% gather speed",
+        [BagTiers.TrackId] = "inventory slots",
     };
 
     private static readonly Color Affordable = new(0.55f, 0.95f, 0.55f);
@@ -26,7 +29,7 @@ public partial class ShopPanel : CanvasLayer
     private Player? _player;
 
     private PanelContainer _window = null!;
-    private VBoxContainer _trackList = null!;
+    private GridContainer _trackList = null!;
     private Label _damage = null!;
     private Label _status = null!;
 
@@ -119,7 +122,11 @@ public partial class ShopPanel : CanvasLayer
             return;
         }
 
-        _damage.Text = $"Your sword hit now deals {_player.MeleeDamage} damage (weapon bonus, then Combat level).";
+        _damage.Text =
+            $"Sword hit: {_player.MeleeDamage} damage (weapon bonus, then Combat level)    " +
+            $"Max health: {_player.Health.Health.MaxHealth}\n" +
+            $"Gather speed: x{_player.ToolSpeed:0.##} (on top of skill level)    " +
+            $"Inventory slots: {_inventory.SlotCount}";
 
         foreach (Node child in _trackList.GetChildren())
         {
@@ -140,7 +147,7 @@ public partial class ShopPanel : CanvasLayer
 
         box.AddChild(new Label
         {
-            Text = $"{Capitalize(track.Id)}: {track.CurrentName} (+{track.CurrentBonus} {bonusLabel}) - tier {track.Level}/{track.MaxLevel}",
+            Text = $"{Capitalize(track.Id)}: {track.CurrentName} (+{track.CurrentBonus}{Spaced(bonusLabel)}) - tier {track.Level}/{track.MaxLevel}",
         });
 
         if (track.NextTier is not { } next)
@@ -150,7 +157,7 @@ public partial class ShopPanel : CanvasLayer
             return box;
         }
 
-        box.AddChild(new Label { Text = $"Next: {next.Name} (+{next.Bonus} {bonusLabel})" });
+        box.AddChild(new Label { Text = $"Next: {next.Name} (+{next.Bonus}{Spaced(bonusLabel)})" });
 
         foreach (ItemCost cost in next.Cost)
         {
@@ -166,6 +173,9 @@ public partial class ShopPanel : CanvasLayer
         box.AddChild(MakeButton(canBuy ? $"Buy {next.Name}" : "Not enough resources", () => Buy(track), disabled: !canBuy));
         return box;
     }
+
+    // "+20% gather speed" reads better than "+20 % gather speed".
+    private static string Spaced(string label) => label.StartsWith('%') ? label : " " + label;
 
     private static string Capitalize(string text) =>
         text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -193,7 +203,7 @@ public partial class ShopPanel : CanvasLayer
             AnchorBottom = 0.5f,
             GrowHorizontal = Control.GrowDirection.Both,
             GrowVertical = Control.GrowDirection.Both,
-            CustomMinimumSize = new Vector2(560, 320),
+            CustomMinimumSize = new Vector2(900, 320),
         };
         AddChild(_window);
 
@@ -216,8 +226,10 @@ public partial class ShopPanel : CanvasLayer
             Modulate = new Color(1, 1, 1, 0.6f),
         });
 
-        _trackList = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        _trackList.AddThemeConstantOverride("separation", 16);
+        // Two columns so four tracks fit on screen.
+        _trackList = new GridContainer { Columns = 2, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _trackList.AddThemeConstantOverride("h_separation", 48);
+        _trackList.AddThemeConstantOverride("v_separation", 16);
         layout.AddChild(_trackList);
 
         _damage = new Label { HorizontalAlignment = HorizontalAlignment.Center };

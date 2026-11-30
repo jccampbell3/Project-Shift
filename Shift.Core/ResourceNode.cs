@@ -102,25 +102,34 @@ public sealed class ResourceNode
     public event Action? Respawned;
 
     /// <summary>
-    /// Seconds a gather takes for this skill: the base time divided by the skill's bonus.
-    /// With the default bonus, level 1 takes the full time and level 15 takes half.
+    /// Seconds a gather takes for this skill: the base time divided by the skill's bonus and by
+    /// <paramref name="toolSpeed"/> (1 = starting tools, see <see cref="ToolTiers"/>).
+    /// With the default bonus and starting tools, level 1 takes the full time and level 15 takes half.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="skill"/> is null.</exception>
-    public float GatherTimeFor(Skill skill)
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="toolSpeed"/> is 0 or less.</exception>
+    public float GatherTimeFor(Skill skill, float toolSpeed = 1f)
     {
         ArgumentNullException.ThrowIfNull(skill);
-        return (float)(BaseGatherTime / skill.GetBonus());
+        if (!(toolSpeed > 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(toolSpeed), toolSpeed, "Tool speed must be greater than 0.");
+        }
+
+        return (float)(BaseGatherTime / (skill.GetBonus() * toolSpeed));
     }
 
     /// <summary>
-    /// Starts gathering. The gather time is locked in now, from the skill's current level.
-    /// It won't start if the node is busy, depleted, or the yield wouldn't fit in the inventory.
+    /// Starts gathering. The gather time is locked in now, from the skill's current level and the
+    /// tool speed. It won't start if the node is busy, depleted, or the yield wouldn't fit in the inventory.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="skill"/> or <paramref name="inventory"/> is null.</exception>
-    public GatherStartResult StartGather(Skill skill, Inventory inventory)
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="toolSpeed"/> is 0 or less.</exception>
+    public GatherStartResult StartGather(Skill skill, Inventory inventory, float toolSpeed = 1f)
     {
         ArgumentNullException.ThrowIfNull(skill);
         ArgumentNullException.ThrowIfNull(inventory);
+        float gatherTime = GatherTimeFor(skill, toolSpeed);
 
         if (State == ResourceNodeState.Gathering)
         {
@@ -139,7 +148,7 @@ public sealed class ResourceNode
 
         _skill = skill;
         _inventory = inventory;
-        _gatherTime = GatherTimeFor(skill);
+        _gatherTime = gatherTime;
         _gatherElapsed = 0f;
         State = ResourceNodeState.Gathering;
         return GatherStartResult.Started;

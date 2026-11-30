@@ -48,7 +48,16 @@ public partial class GameState : Node
     /// <summary>The weapon upgrade track. Its current tier adds flat melee damage. Not lost on death.</summary>
     public UpgradeTrack Weapon { get; } = WeaponTiers.CreateTrack();
 
-    /// <summary>The hub shop. More upgrade tracks (armor, tools, bags) can be added to it later.</summary>
+    /// <summary>The armor upgrade track. Its current tier adds max health. Not lost on death.</summary>
+    public UpgradeTrack Armor { get; } = ArmorTiers.CreateTrack();
+
+    /// <summary>The tool upgrade track. Its current tier makes Mining and Foraging faster. Not lost on death.</summary>
+    public UpgradeTrack Tools { get; } = ToolTiers.CreateTrack();
+
+    /// <summary>The bag upgrade track. Its current tier adds inventory slots. Not lost on death.</summary>
+    public UpgradeTrack Bag { get; } = BagTiers.CreateTrack();
+
+    /// <summary>The hub shop. It sells the weapon, armor, tool and bag tracks.</summary>
     public Shop Shop { get; }
 
     /// <summary>Every item the game knows, used to turn item ids in the save back into items.</summary>
@@ -70,8 +79,16 @@ public partial class GameState : Node
 
     public GameState()
     {
-        Shop = new Shop(Weapon);
+        Shop = new Shop(Weapon, Armor, Tools, Bag);
         Weapon.Changed += () => GD.Print($"Bought {Weapon.CurrentName} (+{Weapon.CurrentBonus} melee damage).");
+        Armor.Changed += () => GD.Print($"Bought {Armor.CurrentName} (+{Armor.CurrentBonus} max health).");
+        Tools.Changed += () => GD.Print($"Bought {Tools.CurrentName} (+{Tools.CurrentBonus}% gather speed).");
+        Bag.Changed += () =>
+        {
+            // A new bag gives its extra slots straight away.
+            BagTiers.ApplyTo(Bag, Inventory);
+            GD.Print($"Bought {Bag.CurrentName} ({Inventory.SlotCount} inventory slots).");
+        };
         Combat = CombatSkill.AddTo(Skills);
         Mining = MiningSkill.AddTo(Skills);
         Foraging = ForagingSkill.AddTo(Skills);
@@ -93,6 +110,9 @@ public partial class GameState : Node
         Bank.Changed += RequestSave;
         KeepSlots.Changed += RequestSave;
         Weapon.Changed += RequestSave;
+        Armor.Changed += RequestSave;
+        Tools.Changed += RequestSave;
+        Bag.Changed += RequestSave;
     }
 
     public override void _Notification(int what)
@@ -146,6 +166,8 @@ public partial class GameState : Node
                     GD.PushWarning($"Save: {warning}");
                 }
 
+                // The save stores the slot count, but make sure a loaded bag always gives its slots.
+                BagTiers.ApplyTo(Bag, Inventory);
                 LoadedFromSave = true;
                 GD.Print($"Loaded save from {SaveSystem.GlobalSavePath}.");
                 break;
