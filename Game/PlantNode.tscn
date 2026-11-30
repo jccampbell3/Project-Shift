@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://ResourceNode.tscn" id="1_base"]
+
+[node name="PlantNode" instance=ExtResource("1_base")]
+ItemId = "herb"
+ItemName = "Herb"
+YieldAmount = 1
+SkillName = "Foraging"
+ActionVerb = "Pick"
+BaseGatherTime = 2.0
+RespawnTime = 8.0
+XpReward = 3
+ReadyColor = Color(0.35, 0.75, 0.3, 1)
+DepletedColor = Color(0.3, 0.28, 0.2, 1)
+
+[node name="Visual" parent="." index="1"]
+offset_left = -16.0
+offset_top = -20.0
+offset_right = 16.0
+color = Color(0.35, 0.75, 0.3, 1)

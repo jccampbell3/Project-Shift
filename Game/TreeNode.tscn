@@ -1,0 +1,29 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://ResourceNode.tscn" id="1_base"]
+
+[node name="TreeNode" instance=ExtResource("1_base")]
+ItemId = "wood"
+ItemName = "Wood"
+YieldAmount = 2
+SkillName = "Foraging"
+ActionVerb = "Chop"
+BaseGatherTime = 4.0
+RespawnTime = 15.0
+XpReward = 6
+ReadyColor = Color(0.2, 0.5, 0.22, 1)
+DepletedColor = Color(0.4, 0.3, 0.2, 1)
+
+[node name="Visual" parent="." index="1"]
+offset_left = -18.0
+offset_top = -72.0
+offset_right = 18.0
+color = Color(0.2, 0.5, 0.22, 1)
+
+[node name="Prompt" parent="." index="2"]
+offset_top = -104.0
+offset_bottom = -80.0
+
+[node name="ProgressBar" parent="." index="3"]
+offset_top = -86.0
+offset_bottom = -78.0

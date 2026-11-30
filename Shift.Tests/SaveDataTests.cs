@@ -403,7 +403,7 @@ public class SaveDataTests
     {
         var catalog = ItemCatalog.CreateDefault();
 
-        foreach (var item in new[] { LootTables.Coin, LootTables.CopperOre, LootTables.RiftShard, LootTables.ShiftCrystal, LootTables.VoidBlade, MiningSkill.CopperOre })
+        foreach (var item in new[] { LootTables.Coin, LootTables.CopperOre, LootTables.RiftShard, LootTables.ShiftCrystal, LootTables.VoidBlade, MiningSkill.CopperOre, ForagingSkill.Herb, ForagingSkill.Wood })
         {
             Assert.True(catalog.TryGet(item.Id, out var found));
             Assert.Equal(item, found);

@@ -24,7 +24,9 @@ public sealed class ItemCatalog
         LootTables.CopperOre,
         LootTables.RiftShard,
         LootTables.ShiftCrystal,
-        LootTables.VoidBlade);
+        LootTables.VoidBlade,
+        ForagingSkill.Herb,
+        ForagingSkill.Wood);
 
     /// <summary>How many items are in the catalog.</summary>
     public int Count => _items.Count;
