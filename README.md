@@ -39,7 +39,8 @@ dotnet test
 | A / D | Move left / right |
 | Space | Jump |
 | Left mouse click | Attack (aims at the mouse) |
-| E | Interact (mine ore) |
+| E | Interact (mine ore, open or close the bank) |
+| Esc | Close the bank |
 
 ## Changelog
 
@@ -59,3 +60,4 @@ dotnet test
 - Added a Core limited inventory: `Item` (id, name, max stack size) and `Inventory` with fixed slots (default 20), stacking, add that returns what didn't fit, all-or-nothing remove, `IsFull`/`CanAdd`, `AddSlots` for bag upgrades, and a `Changed` event; unit tests.
 - Added the Mining skill and ore nodes: press E near a copper ore rock to mine it over time (3 s at level 1, faster as Mining levels up), gaining Copper Ore and 5 Mining XP; the rock depletes and respawns after 10 s; a reusable `ResourceNode.tscn` scene with an `OreNode.tscn` variant, two placed in the hub; Core `ResourceNode` and `MiningSkill` with unit tests.
 - Added the Agility skill: moving gives 1 Agility XP per 300 px actually traveled (partial distance carries over) and each jump gives 1 XP; run speed rises 3% per Agility level, capped at 1.5x (450 px/s) so levels 16-20 stay controllable; Core `AgilitySkill` with unit tests.
+- Added the hub bank: press E at the chest on the left of the hub to open a placeholder bank screen and deposit or withdraw items one at a time or all at once; the bank has no slot or stack limit, withdrawing into a full inventory leaves the rest in the bank, and the bank lives in a new `GameState` autoload so death and rifts never touch it; the player stands still while the bank is open; Core `Bank` with unit tests.
