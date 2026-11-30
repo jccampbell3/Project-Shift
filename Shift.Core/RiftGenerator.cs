@@ -3,6 +3,7 @@ namespace Shift.Core;
 /// <summary>
 /// Builds random rift layouts from a pool of room chunks. A layout always goes, left to right:
 /// start room, some middle rooms, an exit room, the boss room, then another exit room.
+/// A rift made without a boss (a special rift) is just the start room, middle rooms and one exit room.
 /// Rooms are only joined when one room's exit height matches the next room's entry height.
 /// </summary>
 /// <remarks>
@@ -24,12 +25,14 @@ public sealed class RiftGenerator
     /// <summary>
     /// Creates a generator. Fails if the pool is empty, has two rooms with the same ID, is missing
     /// a start, exit or boss room (or middle rooms when at least one is needed), or the middle-room
-    /// range is negative or backwards.
+    /// range is negative or backwards. With <paramref name="includeBoss"/> false the layouts have no
+    /// boss room, so the pool doesn't need one.
     /// </summary>
     public RiftGenerator(
         IEnumerable<RoomDefinition> rooms,
         int minMiddleRooms = DefaultMinMiddleRooms,
-        int maxMiddleRooms = DefaultMaxMiddleRooms)
+        int maxMiddleRooms = DefaultMaxMiddleRooms,
+        bool includeBoss = true)
     {
         ArgumentNullException.ThrowIfNull(rooms);
 
@@ -61,7 +64,11 @@ public sealed class RiftGenerator
 
         RequireTag(RoomTags.Start);
         RequireTag(RoomTags.Exit);
-        RequireTag(RoomTags.Boss);
+        if (includeBoss)
+        {
+            RequireTag(RoomTags.Boss);
+        }
+
         if (minMiddleRooms > 0 || maxMiddleRooms > 0)
         {
             RequireTag(RoomTags.Middle);
@@ -69,7 +76,11 @@ public sealed class RiftGenerator
 
         MinMiddleRooms = minMiddleRooms;
         MaxMiddleRooms = maxMiddleRooms;
+        IncludesBoss = includeBoss;
     }
+
+    /// <summary>True if layouts end with a boss room and a second exit; false for a special rift.</summary>
+    public bool IncludesBoss { get; }
 
     /// <summary>The fewest middle rooms a layout can have.</summary>
     public int MinMiddleRooms { get; }
@@ -177,7 +188,7 @@ public sealed class RiftGenerator
         return slotTag == RoomTags.Boss || !room.HasTag(RoomTags.Boss);
     }
 
-    private static string[] BuildSlots(int middleCount)
+    private string[] BuildSlots(int middleCount)
     {
         var slots = new List<string> { RoomTags.Start };
         for (int i = 0; i < middleCount; i++)
@@ -186,8 +197,12 @@ public sealed class RiftGenerator
         }
 
         slots.Add(RoomTags.Exit);
-        slots.Add(RoomTags.Boss);
-        slots.Add(RoomTags.Exit);
+        if (IncludesBoss)
+        {
+            slots.Add(RoomTags.Boss);
+            slots.Add(RoomTags.Exit);
+        }
+
         return slots.ToArray();
     }
 

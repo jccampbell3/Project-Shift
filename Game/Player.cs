@@ -126,6 +126,9 @@ public partial class Player : CharacterBody2D
     /// <summary>The armor track in <see cref="GameState"/>. Its tier adds to <see cref="BaseMaxHealth"/>.</summary>
     public UpgradeTrack Armor => GameState.Instance.Armor;
 
+    /// <summary>Permanent power-ups from special rifts, stored in <see cref="GameState"/>.</summary>
+    public PowerUps PowerUps => GameState.Instance.PowerUps;
+
     /// <summary>The tool track in <see cref="GameState"/>. Its tier speeds up gathering.</summary>
     public UpgradeTrack Tools => GameState.Instance.Tools;
 
@@ -136,13 +139,17 @@ public partial class Player : CharacterBody2D
     public float ToolSpeed => ToolTiers.SpeedFor(Tools);
 
     /// <summary>
-    /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus,
-    /// then scaled by Combat level.
+    /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus and
+    /// the Damage power-ups, then scaled by Combat level.
     /// </summary>
-    public int MeleeDamage => Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus)).Damage;
+    public int MeleeDamage =>
+        Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus + PowerUps.BonusDamage)).Damage;
 
-    /// <summary>How fast the player runs right now: the base run speed scaled by Agility level, up to its cap.</summary>
-    public float RunSpeed => Agility.ScaleMovement(Stats).RunSpeed;
+    /// <summary>
+    /// How fast the player runs right now: the base run speed scaled by Agility level (up to its cap),
+    /// then by the Movement power-ups.
+    /// </summary>
+    public float RunSpeed => Agility.ScaleMovement(Stats).RunSpeed * PowerUps.SpeedMultiplier;
 
     public override void _Ready()
     {
@@ -152,6 +159,7 @@ public partial class Player : CharacterBody2D
         BaseMaxHealth = Health.MaxHealth;
         ApplyArmor();
         Armor.Changed += ApplyArmor;
+        PowerUps.Changed += ApplyArmor;
         _swordPivot = GetNode<Node2D>("SwordPivot");
         _sword = GetNode<ColorRect>("SwordPivot/Sword");
         _hitbox = GetNode<Area2D>("SwordPivot/Hitbox");
@@ -166,18 +174,19 @@ public partial class Player : CharacterBody2D
     {
         // GameState outlives this node, so stop listening when the scene is freed.
         Armor.Changed -= ApplyArmor;
+        PowerUps.Changed -= ApplyArmor;
 
         // Leaving the scene (a gate, a rift, a death) stops a channel that hasn't finished.
         HubTeleport.Cancel();
     }
 
     /// <summary>
-    /// Sets max health to the base plus the armor bonus. The HealthComponent's MaxHealth is set too,
-    /// so a later <see cref="HealthComponent.Reset"/> (respawning in the hub) keeps the armor.
+    /// Sets max health to the base plus the armor bonus and the Health power-ups. The HealthComponent's
+    /// MaxHealth is set too, so a later <see cref="HealthComponent.Reset"/> (respawning in the hub) keeps them.
     /// </summary>
     private void ApplyArmor()
     {
-        int maxHealth = ArmorTiers.MaxHealthFor(Armor, BaseMaxHealth);
+        int maxHealth = ArmorTiers.MaxHealthFor(Armor, BaseMaxHealth) + PowerUps.BonusMaxHealth;
         Health.MaxHealth = maxHealth;
         Health.Health.SetMaxHealth(maxHealth);
     }
@@ -429,6 +438,13 @@ public partial class Player : CharacterBody2D
             return null;
         }
 
+        RewardShrine? shrine = FindInRange<RewardShrine>(RewardShrine.GroupName, s => s.PlayerInRange);
+        if (shrine != null)
+        {
+            shrine.Open(this);
+            return null;
+        }
+
         RiftExit? exit = FindRiftExitInRange();
         if (exit != null)
         {
@@ -463,6 +479,19 @@ public partial class Player : CharacterBody2D
         }
 
         return result;
+    }
+
+    private T? FindInRange<T>(string group, System.Func<T, bool> inRange) where T : Node
+    {
+        foreach (Node candidate in GetTree().GetNodesInGroup(group))
+        {
+            if (candidate is T node && inRange(node))
+            {
+                return node;
+            }
+        }
+
+        return null;
     }
 
     private BankChest? FindBankChestInRange()
