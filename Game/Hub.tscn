@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://BankChest.tscn" id="6_bank"]
 [ext_resource type="Script" path="res://BankPanel.cs" id="7_bankpanel"]
 [ext_resource type="PackedScene" path="res://Rift.tscn" id="8_rift"]
+[ext_resource type="PackedScene" path="res://ShopStall.tscn" id="9_shop"]
+[ext_resource type="Script" path="res://ShopPanel.cs" id="10_shoppanel"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -169,26 +171,8 @@ color = Color(0.5, 0.5, 0.55, 1)
 [node name="PlayerSpawn" type="Marker2D" parent="."]
 position = Vector2(0, 70)
 
-[node name="Markers" type="Node2D" parent="."]
-
-[node name="ShopMarker" type="Marker2D" parent="Markers"]
+[node name="ShopStall" parent="." instance=ExtResource("9_shop")]
 position = Vector2(-300, 100)
-
-[node name="Placeholder" type="ColorRect" parent="Markers/ShopMarker"]
-offset_left = -32.0
-offset_top = -96.0
-offset_right = 32.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.3, 0.75, 0.4, 0.6)
-
-[node name="Label" type="Label" parent="Markers/ShopMarker"]
-offset_left = -60.0
-offset_top = -124.0
-offset_right = 60.0
-offset_bottom = -100.0
-text = "Shop (coming soon)"
-horizontal_alignment = 1
 
 [node name="Rift" parent="." instance=ExtResource("8_rift")]
 position = Vector2(1350, 100)
@@ -229,3 +213,6 @@ position = Vector2(0, 70)
 
 [node name="BankPanel" type="CanvasLayer" parent="."]
 script = ExtResource("7_bankpanel")
+
+[node name="ShopPanel" type="CanvasLayer" parent="."]
+script = ExtResource("10_shoppanel")

@@ -92,4 +92,22 @@ public class MeleeStatsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => stats.WithDamageMultiplier(-1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => stats.WithCooldownMultiplier(-1f));
     }
+
+    [Fact]
+    public void WithBonusDamage_AddsFlatDamage_AndKeepsBase()
+    {
+        var baseStats = new MeleeStats { Damage = 10 };
+
+        var boosted = baseStats.WithBonusDamage(5);
+
+        Assert.Equal(15, boosted.Damage);
+        Assert.Equal(10, baseStats.Damage);
+        Assert.Equal(baseStats.Cooldown, boosted.Cooldown);
+    }
+
+    [Fact]
+    public void WithBonusDamage_RejectsNegativeBonus()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeleeStats().WithBonusDamage(-1));
+    }
 }

@@ -60,8 +60,14 @@ public partial class Player : CharacterBody2D
     /// </summary>
     public bool IsBusy { get; set; }
 
-    /// <summary>The damage one sword hit deals right now: the base melee damage scaled by Combat level.</summary>
-    public int MeleeDamage => Combat.ScaleMelee(Melee.Stats).Damage;
+    /// <summary>The weapon upgrade track bought in the hub shop. Stored in <see cref="GameState"/>.</summary>
+    public UpgradeTrack Weapon => GameState.Instance.Weapon;
+
+    /// <summary>
+    /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus,
+    /// then scaled by Combat level.
+    /// </summary>
+    public int MeleeDamage => Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus)).Damage;
 
     /// <summary>How fast the player runs right now: the base run speed scaled by Agility level, up to its cap.</summary>
     public float RunSpeed => Agility.ScaleMovement(Stats).RunSpeed;
@@ -117,7 +123,7 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Interacts with whatever is in range. A bank chest in range opens first, then a rift is entered
+    /// Interacts with whatever is in range. A bank chest in range opens first, then a shop stall, then a rift is entered
     /// or a rift exit is used; otherwise the player starts gathering from the closest resource node, using the skill that node asks for.
     /// Returns the gather result, or null if nothing was gathered.
     /// </summary>
@@ -127,6 +133,13 @@ public partial class Player : CharacterBody2D
         if (chest != null)
         {
             chest.Open(Inventory);
+            return null;
+        }
+
+        ShopStall? stall = FindShopStallInRange();
+        if (stall != null)
+        {
+            stall.Open(Inventory);
             return null;
         }
 
@@ -180,6 +193,19 @@ public partial class Player : CharacterBody2D
             if (candidate is BankChest chest && chest.PlayerInRange)
             {
                 return chest;
+            }
+        }
+
+        return null;
+    }
+
+    private ShopStall? FindShopStallInRange()
+    {
+        foreach (Node candidate in GetTree().GetNodesInGroup(ShopStall.GroupName))
+        {
+            if (candidate is ShopStall stall && stall.PlayerInRange)
+            {
+                return stall;
             }
         }
 

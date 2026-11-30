@@ -56,6 +56,17 @@ public sealed record MeleeStats
     public MeleeStats WithDamageMultiplier(float multiplier) =>
         this with { Damage = (int)MathF.Round(Damage * RequireNonNegative(multiplier, nameof(multiplier)), MidpointRounding.AwayFromZero) };
 
+    /// <summary>Returns a copy with flat damage added, for example from a weapon upgrade.</summary>
+    public MeleeStats WithBonusDamage(int bonus)
+    {
+        if (bonus < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bonus), bonus, "Bonus damage cannot be negative.");
+        }
+
+        return this with { Damage = Damage + bonus };
+    }
+
     /// <summary>Returns a copy with the cooldown multiplied (for example, 0.8 = 20% faster attacks).</summary>
     public MeleeStats WithCooldownMultiplier(float multiplier) =>
         this with { Cooldown = Cooldown * RequireNonNegative(multiplier, nameof(multiplier)) };
