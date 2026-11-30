@@ -50,7 +50,8 @@ public sealed record SaveApplyReport(IReadOnlyList<string> Warnings);
 public sealed class SaveData
 {
     /// <summary>The save format version this code writes. Bump it when the format changes.</summary>
-    public const int CurrentVersion = 1;
+    /// <remarks>Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 1 saves still load.</remarks>
+    public const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -67,8 +68,19 @@ public sealed class SaveData
 
     public List<UpgradeSave?> Upgrades { get; set; } = new();
 
-    /// <summary>Copies the current game state into a new save.</summary>
-    public static SaveData Capture(SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop)
+    /// <summary>The overworld area the player was in, such as "forest_edge". Null (old saves) means the hub.</summary>
+    public string? CurrentArea { get; set; }
+
+    /// <summary>Seconds left on the hub teleport's cooldown.</summary>
+    public float HubTeleportCooldown { get; set; }
+
+    /// <summary>
+    /// Copies the current game state into a new save. <paramref name="currentArea"/> is the overworld area the player
+    /// is in and <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport.
+    /// </summary>
+    public static SaveData Capture(
+        SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop,
+        string? currentArea = null, float hubTeleportCooldown = 0f)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -90,6 +102,8 @@ public sealed class SaveData
             Upgrades = shop.Tracks
                 .Select(t => (UpgradeSave?)new UpgradeSave { TrackId = t.Id, Level = t.Level })
                 .ToList(),
+            CurrentArea = currentArea,
+            HubTeleportCooldown = hubTeleportCooldown,
         };
     }
 

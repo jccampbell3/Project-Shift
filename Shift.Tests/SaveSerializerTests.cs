@@ -36,9 +36,30 @@ public class SaveSerializerTests
     {
         string json = SaveSerializer.ToJson(new SaveData());
 
-        Assert.Contains("\"version\": 1", json);
+        Assert.Contains($"\"version\": {SaveData.CurrentVersion}", json);
         Assert.Contains("\"skills\"", json);
         Assert.Contains("\"keepSlots\"", json);
+    }
+
+    [Fact]
+    public void CurrentAreaAndHubTeleportCooldown_SurviveARoundTrip()
+    {
+        var data = new SaveData { CurrentArea = "lava_core", HubTeleportCooldown = 123.5f };
+
+        SaveData loaded = SaveSerializer.FromJson(SaveSerializer.ToJson(data)).Data!;
+
+        Assert.Equal("lava_core", loaded.CurrentArea);
+        Assert.Equal(123.5f, loaded.HubTeleportCooldown);
+    }
+
+    [Fact]
+    public void FromJson_AVersion1Save_StillLoads_WithTheHubAndNoCooldown()
+    {
+        var result = SaveSerializer.FromJson("{\"version\": 1, \"skills\": []}");
+
+        Assert.Equal(SaveLoadStatus.Loaded, result.Status);
+        Assert.Null(result.Data!.CurrentArea);
+        Assert.Equal(0f, result.Data.HubTeleportCooldown);
     }
 
     [Fact]

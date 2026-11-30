@@ -40,6 +40,12 @@ public sealed class ForagingSkill
     /// <summary>The item tree nodes give.</summary>
     public static readonly Item Wood = new("wood", "Wood");
 
+    /// <summary>A glowing mushroom picked in the caves.</summary>
+    public static readonly Item Glowcap = new("glowcap", "Glowcap");
+
+    /// <summary>A heat-loving flower picked in the Lava Deep.</summary>
+    public static readonly Item EmberBloom = new("ember_bloom", "Ember Bloom");
+
     /// <summary>Wraps an existing skill, such as one already in the player's <see cref="SkillSet"/>.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="skill"/> is null.</exception>
     public ForagingSkill(Skill skill)
