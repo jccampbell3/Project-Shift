@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -10,6 +10,8 @@
 [ext_resource type="PackedScene" path="res://Rift.tscn" id="8_rift"]
 [ext_resource type="PackedScene" path="res://ShopStall.tscn" id="9_shop"]
 [ext_resource type="Script" path="res://ShopPanel.cs" id="10_shoppanel"]
+[ext_resource type="PackedScene" path="res://PlantNode.tscn" id="11_plant"]
+[ext_resource type="PackedScene" path="res://TreeNode.tscn" id="12_tree"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -199,6 +201,18 @@ position = Vector2(-150, 100)
 
 [node name="OreNodePlatform" parent="ResourceNodes" instance=ExtResource("5_ore")]
 position = Vector2(-1100, 40)
+
+[node name="PlantNodeGround" parent="ResourceNodes" instance=ExtResource("11_plant")]
+position = Vector2(250, 100)
+
+[node name="PlantNodePlatform" parent="ResourceNodes" instance=ExtResource("11_plant")]
+position = Vector2(900, -80)
+
+[node name="TreeNodeGround" parent="ResourceNodes" instance=ExtResource("12_tree")]
+position = Vector2(-450, 100)
+
+[node name="TreeNodeEast" parent="ResourceNodes" instance=ExtResource("12_tree")]
+position = Vector2(850, 100)
 
 [node name="KillZone" type="Area2D" parent="."]
 collision_layer = 0

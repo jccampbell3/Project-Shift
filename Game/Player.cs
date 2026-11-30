@@ -4,7 +4,7 @@ using Shift.Core;
 /// <summary>
 /// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, gathering, and opening the bank.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
-/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/>, <see cref="MiningSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
+/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/>, <see cref="MiningSkill"/>, <see cref="ForagingSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
 /// </summary>
 public partial class Player : CharacterBody2D
 {
@@ -47,6 +47,9 @@ public partial class Player : CharacterBody2D
 
     /// <summary>The Mining skill. It earns XP from ore nodes and makes mining faster.</summary>
     public MiningSkill Mining => GameState.Instance.Mining;
+
+    /// <summary>The Foraging skill. It earns XP from plant and tree nodes and makes foraging faster.</summary>
+    public ForagingSkill Foraging => GameState.Instance.Foraging;
 
     /// <summary>The Agility skill. It earns XP from moving and jumping and makes the player run faster.</summary>
     public AgilitySkill Agility => GameState.Instance.Agility;

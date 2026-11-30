@@ -31,6 +31,9 @@ public partial class GameState : Node
     /// <summary>The Mining skill. It earns XP from ore nodes and makes mining faster.</summary>
     public MiningSkill Mining { get; }
 
+    /// <summary>The Foraging skill. It earns XP from plant and tree nodes and makes foraging faster.</summary>
+    public ForagingSkill Foraging { get; }
+
     /// <summary>The Agility skill. It earns XP from moving and jumping and makes the player run faster.</summary>
     public AgilitySkill Agility { get; }
 
@@ -71,6 +74,7 @@ public partial class GameState : Node
         Weapon.Changed += () => GD.Print($"Bought {Weapon.CurrentName} (+{Weapon.CurrentBonus} melee damage).");
         Combat = CombatSkill.AddTo(Skills);
         Mining = MiningSkill.AddTo(Skills);
+        Foraging = ForagingSkill.AddTo(Skills);
         Agility = AgilitySkill.AddTo(Skills);
         Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
     }
