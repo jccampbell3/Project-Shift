@@ -85,6 +85,18 @@ public partial class Player : CharacterBody2D
     /// <summary>The weapon upgrade track bought in the hub shop. Stored in <see cref="GameState"/>.</summary>
     public UpgradeTrack Weapon => GameState.Instance.Weapon;
 
+    /// <summary>The armor track in <see cref="GameState"/>. Its tier adds to <see cref="BaseMaxHealth"/>.</summary>
+    public UpgradeTrack Armor => GameState.Instance.Armor;
+
+    /// <summary>The tool track in <see cref="GameState"/>. Its tier speeds up gathering.</summary>
+    public UpgradeTrack Tools => GameState.Instance.Tools;
+
+    /// <summary>Max health without armor, taken from the HealthComponent in Player.tscn.</summary>
+    public int BaseMaxHealth { get; private set; }
+
+    /// <summary>Gather speed multiplier from the current tools (1 = starting tools).</summary>
+    public float ToolSpeed => ToolTiers.SpeedFor(Tools);
+
     /// <summary>
     /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus,
     /// then scaled by Combat level.
@@ -99,6 +111,9 @@ public partial class Player : CharacterBody2D
         _sprite = GetNode<ColorRect>("Sprite");
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
         Health.Died += OnDied;
+        BaseMaxHealth = Health.MaxHealth;
+        ApplyArmor();
+        Armor.Changed += ApplyArmor;
         _swordPivot = GetNode<Node2D>("SwordPivot");
         _sword = GetNode<ColorRect>("SwordPivot/Sword");
         _hitbox = GetNode<Area2D>("SwordPivot/Hitbox");
@@ -106,6 +121,23 @@ public partial class Player : CharacterBody2D
 
         FitHitboxToSword();
         BindHud();
+    }
+
+    public override void _ExitTree()
+    {
+        // GameState outlives this node, so stop listening when the scene is freed.
+        Armor.Changed -= ApplyArmor;
+    }
+
+    /// <summary>
+    /// Sets max health to the base plus the armor bonus. The HealthComponent's MaxHealth is set too,
+    /// so a later <see cref="HealthComponent.Reset"/> (respawning in the hub) keeps the armor.
+    /// </summary>
+    private void ApplyArmor()
+    {
+        int maxHealth = ArmorTiers.MaxHealthFor(Armor, BaseMaxHealth);
+        Health.MaxHealth = maxHealth;
+        Health.Health.SetMaxHealth(maxHealth);
     }
 
     /// <summary>
@@ -209,7 +241,7 @@ public partial class Player : CharacterBody2D
             return null;
         }
 
-        GatherStartResult result = node.TryStartGather(skill, Inventory);
+        GatherStartResult result = node.TryStartGather(skill, Inventory, ToolSpeed);
         switch (result)
         {
             case GatherStartResult.Started:

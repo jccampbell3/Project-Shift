@@ -318,4 +318,47 @@ public class ResourceNodeTests
     [InlineData(float.NaN)]
     public void Update_BadDelta_Throws(float delta) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => NewNode().Update(delta));
+
+    [Fact]
+    public void GatherTimeFor_ToolSpeed_DividesTheTime()
+    {
+        var node = new ResourceNode(Ore, 1, 3f, 10f, 5);
+        var skill = new Skill("Mining");
+
+        Assert.Equal(3f, node.GatherTimeFor(skill), 3);
+        Assert.Equal(2f, node.GatherTimeFor(skill, 1.5f), 3);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    public void GatherTimeFor_BadToolSpeed_Throws(float toolSpeed)
+    {
+        var node = new ResourceNode(Ore, 1, 3f, 10f, 5);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.GatherTimeFor(new Skill("Mining"), toolSpeed));
+    }
+
+    [Fact]
+    public void StartGather_WithToolSpeed_FinishesSooner()
+    {
+        var node = new ResourceNode(Ore, 1, 3f, 10f, 5);
+        var inventory = new Inventory();
+
+        Assert.Equal(GatherStartResult.Started, node.StartGather(new Skill("Mining"), inventory, 1.5f));
+        node.Update(1.9f);
+        Assert.Equal(0, inventory.Count(Ore));
+        node.Update(0.2f);
+        Assert.Equal(1, inventory.Count(Ore));
+    }
+
+    [Fact]
+    public void StartGather_BadToolSpeed_Throws_AndDoesNotStart()
+    {
+        var node = new ResourceNode(Ore, 1, 3f, 10f, 5);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.StartGather(new Skill("Mining"), new Inventory(), 0f));
+        Assert.Equal(ResourceNodeState.Ready, node.State);
+    }
 }

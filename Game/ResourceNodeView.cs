@@ -73,11 +73,12 @@ public partial class ResourceNodeView : Area2D
 
     /// <summary>
     /// Starts gathering with <paramref name="skill"/>, putting the yield in <paramref name="inventory"/>.
+    /// <paramref name="toolSpeed"/> comes from the player's tools (1 = starting tools).
     /// Only works while the player is in range. Returns why it did or didn't start.
     /// </summary>
-    public GatherStartResult TryStartGather(Skill skill, Inventory inventory)
+    public GatherStartResult TryStartGather(Skill skill, Inventory inventory, float toolSpeed = 1f)
     {
-        GatherStartResult result = Node.StartGather(skill, inventory);
+        GatherStartResult result = Node.StartGather(skill, inventory, toolSpeed);
 
         if (result == GatherStartResult.Started)
         {
