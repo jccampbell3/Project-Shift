@@ -12,7 +12,6 @@ public partial class Enemy : CharacterBody2D
     // How far in front of the body's edge the ledge ray looks for floor, in pixels.
     private const float LedgeLookAhead = 4f;
 
-    private static readonly Color HitFlashColor = new(1f, 1f, 1f);
     private const double HitFlashSeconds = 0.15;
 
     [Export] public int MaxHealth { get; set; } = EnemyStats.DefaultMaxHealth;
@@ -32,7 +31,7 @@ public partial class Enemy : CharacterBody2D
     [Export] public Vector2 LootOffset { get; set; } = new(0, 8);
 
     private RayCast2D _ledgeRay = null!;
-    private ColorRect _visual = null!;
+    private CanvasItem _visual = null!;
     private Color _baseColor;
     private Tween? _flash;
     private bool _dead;
@@ -55,8 +54,8 @@ public partial class Enemy : CharacterBody2D
 
         _ledgeRay = GetNode<RayCast2D>("LedgeRay");
         _contactArea = GetNode<Area2D>("ContactArea");
-        _visual = GetNode<ColorRect>("Visual");
-        _baseColor = _visual.Color;
+        _visual = GetNode<CanvasItem>("Visual");
+        _baseColor = VisualTint.Get(_visual);
         _halfWidth = ((RectangleShape2D)GetNode<CollisionShape2D>("Shape").Shape).Size.X / 2f;
 
         // The child HealthComponent is ready before this node, so apply our max health and refill.
@@ -97,6 +96,12 @@ public partial class Enemy : CharacterBody2D
         Velocity = velocity;
         MoveAndSlide();
 
+        // The slime art faces left, so mirror it while walking right.
+        if (_visual is AnimatedSprite2D sprite)
+        {
+            sprite.FlipH = Patrol.Direction > 0;
+        }
+
         DamageTouchingPlayer();
     }
 
@@ -104,9 +109,7 @@ public partial class Enemy : CharacterBody2D
     private void OnDamaged(int amount)
     {
         _flash?.Kill();
-        _visual.Color = HitFlashColor;
-        _flash = CreateTween();
-        _flash.TweenProperty(_visual, "color", _baseColor, HitFlashSeconds);
+        _flash = VisualTint.FlashThenFade(this, _visual, _baseColor, HitFlashSeconds);
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://ResourceNode.tscn" id="1_base"]
+[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/plant.png" id="2_plant"]
 
 [node name="PlantNode" instance=ExtResource("1_base")]
 ItemId = "herb"
@@ -11,11 +12,9 @@ ActionVerb = "Pick"
 BaseGatherTime = 2.0
 RespawnTime = 8.0
 XpReward = 3
-ReadyColor = Color(0.35, 0.75, 0.3, 1)
-DepletedColor = Color(0.3, 0.28, 0.2, 1)
+ReadyColor = Color(1, 1, 1, 1)
+DepletedColor = Color(0.45, 0.35, 0.25, 1)
 
 [node name="Visual" parent="." index="1"]
-offset_left = -16.0
-offset_top = -20.0
-offset_right = 16.0
-color = Color(0.35, 0.75, 0.3, 1)
+position = Vector2(0, -23)
+texture = ExtResource("2_plant")

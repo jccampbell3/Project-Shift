@@ -1,6 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Rooms/RiftRoom.cs" id="1_room"]
+[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png" id="90_ruins"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_500x128"]
 size = Vector2(500, 128)
@@ -39,13 +40,16 @@ position = Vector2(250, 100)
 [node name="Shape" type="CollisionShape2D" parent="World/Floor1"]
 shape = SubResource("RectangleShape2D_500x128")
 
-[node name="Visual" type="ColorRect" parent="World/Floor1"]
+[node name="Visual" type="TextureRect" parent="World/Floor1"]
 offset_left = -250
 offset_top = -64
 offset_right = 250
 offset_bottom = 64
 mouse_filter = 2
-color = Color(0.4, 0.35, 0.5, 1.0)
+texture = ExtResource("90_ruins")
+texture_repeat = 2
+expand_mode = 1
+stretch_mode = 1
 
 [node name="Floor2" type="StaticBody2D" parent="World"]
 position = Vector2(850, 132)
@@ -53,13 +57,16 @@ position = Vector2(850, 132)
 [node name="Shape" type="CollisionShape2D" parent="World/Floor2"]
 shape = SubResource("RectangleShape2D_700x64")
 
-[node name="Visual" type="ColorRect" parent="World/Floor2"]
+[node name="Visual" type="TextureRect" parent="World/Floor2"]
 offset_left = -350
 offset_top = -32
 offset_right = 350
 offset_bottom = 32
 mouse_filter = 2
-color = Color(0.4, 0.35, 0.5, 1.0)
+texture = ExtResource("90_ruins")
+texture_repeat = 2
+expand_mode = 1
+stretch_mode = 1
 
 [node name="EnemySpawns" type="Node2D" parent="."]
 

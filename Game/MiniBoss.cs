@@ -17,7 +17,6 @@ public partial class MiniBoss : CharacterBody2D
     /// <summary>Group every mini-boss joins, so a level can find them.</summary>
     public const string GroupName = "mini_bosses";
 
-    private static readonly Color HitFlashColor = new(1f, 1f, 1f);
     private static readonly Color ChargeWindupColor = new(1f, 0.55f, 0.1f);
     private static readonly Color JumpWindupColor = new(1f, 0.9f, 0.2f);
     private static readonly Color RecoverColor = new(0.45f, 0.35f, 0.6f);
@@ -50,7 +49,7 @@ public partial class MiniBoss : CharacterBody2D
     /// <summary>The player the boss fights. If left empty, the scene's "Player" node is used.</summary>
     public Player? Target { get; set; }
 
-    private ColorRect _visual = null!;
+    private CanvasItem _visual = null!;
     private ColorRect _slamWave = null!;
     private Label _healthLabel = null!;
     private Area2D _contactArea = null!;
@@ -90,11 +89,11 @@ public partial class MiniBoss : CharacterBody2D
         };
         Encounter = new BossEncounter(stats, LootTables.MiniBoss);
 
-        _visual = GetNode<ColorRect>("Visual");
+        _visual = GetNode<CanvasItem>("Visual");
         _slamWave = GetNode<ColorRect>("SlamWave");
         _healthLabel = GetNode<Label>("HealthLabel");
         _contactArea = GetNode<Area2D>("ContactArea");
-        _baseColor = _visual.Color;
+        _baseColor = VisualTint.Get(_visual);
         _slamWave.Visible = false;
 
         // The melee hitbox damages whatever HealthComponent a body has, so share the
@@ -149,6 +148,7 @@ public partial class MiniBoss : CharacterBody2D
 
         Velocity = velocity;
         MoveAndSlide();
+        UpdateAnimation(pattern);
 
         if (pattern.IsAttacking)
         {
@@ -268,10 +268,8 @@ public partial class MiniBoss : CharacterBody2D
         UpdateHealthLabel();
 
         _flash?.Kill();
-        Color back = _visual.Color;
-        _visual.Color = HitFlashColor;
-        _flash = CreateTween();
-        _flash.TweenProperty(_visual, "color", back, HitFlashSeconds);
+        Color back = VisualTint.Get(_visual);
+        _flash = VisualTint.FlashThenFade(this, _visual, back, HitFlashSeconds);
     }
 
     /// <summary>
@@ -335,7 +333,26 @@ public partial class MiniBoss : CharacterBody2D
     private void SetColor(Color color)
     {
         _flash?.Kill();
-        _visual.Color = color;
+        VisualTint.Set(_visual, color);
+    }
+
+    /// <summary>
+    /// The demon art faces left, so it is mirrored when facing right. It rolls up into its "run"
+    /// animation while charging and stands in "idle" otherwise. Only the look changes.
+    /// </summary>
+    private void UpdateAnimation(BossAttackPattern pattern)
+    {
+        if (_visual is not AnimatedSprite2D sprite)
+        {
+            return;
+        }
+
+        sprite.FlipH = _facing > 0;
+        string animation = pattern.IsAttacking && pattern.CurrentAttack == BossAttack.Charge ? "run" : "idle";
+        if (sprite.Animation != animation)
+        {
+            sprite.Play(animation);
+        }
     }
 
     private void ShowSlamWave()

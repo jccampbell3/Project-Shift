@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://RiftExit.cs" id="1_exit"]
+[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Environment/force-field-frames.tres" id="2_frames"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
 size = Vector2(128, 128)
@@ -14,35 +15,25 @@ script = ExtResource("1_exit")
 position = Vector2(0, -64)
 shape = SubResource("RectangleShape2D_range")
 
-[node name="Glow" type="ColorRect" parent="."]
-offset_left = -40.0
-offset_top = -112.0
-offset_right = 40.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.3, 0.9, 0.8, 0.35)
-
-[node name="Core" type="ColorRect" parent="."]
-offset_left = -20.0
-offset_top = -100.0
-offset_right = 20.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.7, 1, 0.95, 0.9)
+[node name="Field" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -32)
+scale = Vector2(2, 2)
+sprite_frames = ExtResource("2_frames")
+autoplay = "default"
 
 [node name="Label" type="Label" parent="."]
 offset_left = -60.0
-offset_top = -140.0
+offset_top = -96.0
 offset_right = 60.0
-offset_bottom = -116.0
+offset_bottom = -72.0
 text = "Exit"
 horizontal_alignment = 1
 
 [node name="Prompt" type="Label" parent="."]
 visible = false
 offset_left = -80.0
-offset_top = -164.0
+offset_top = -120.0
 offset_right = 80.0
-offset_bottom = -140.0
+offset_bottom = -96.0
 text = "[E] Leave Rift"
 horizontal_alignment = 1

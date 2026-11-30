@@ -11,7 +11,14 @@ public partial class Player : CharacterBody2D
     // How many times per second the sprite blinks while invulnerable.
     private const float BlinkRate = 12f;
 
-    private ColorRect _sprite = null!;
+    // How long the hurt pose shows after a hit lands, in seconds.
+    private const float HurtPoseSeconds = 0.25f;
+
+    // Below this horizontal speed the player counts as standing still for the run animation.
+    private const float RunAnimationThreshold = 10f;
+
+    private AnimatedSprite2D _sprite = null!;
+    private float _hurtPoseLeft;
     private Node2D _swordPivot = null!;
     private ColorRect _sword = null!;
     private Area2D _hitbox = null!;
@@ -108,7 +115,7 @@ public partial class Player : CharacterBody2D
 
     public override void _Ready()
     {
-        _sprite = GetNode<ColorRect>("Sprite");
+        _sprite = GetNode<AnimatedSprite2D>("Sprite");
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
         Health.Died += OnDied;
         BaseMaxHealth = Health.MaxHealth;
@@ -187,6 +194,7 @@ public partial class Player : CharacterBody2D
 
         UpdateMelee((float)delta);
         UpdateInvulnerability((float)delta);
+        UpdateAnimation((float)delta);
 
         if (!IsBusy && Input.IsActionJustPressed("interact"))
         {
@@ -345,6 +353,7 @@ public partial class Player : CharacterBody2D
         }
 
         Health.Health.TakeDamage(damage);
+        _hurtPoseLeft = HurtPoseSeconds;
         GD.Print($"Player hit for {damage}. Health: {Health.Health.CurrentHealth}/{Health.Health.MaxHealth}");
         return true;
     }
@@ -374,6 +383,43 @@ public partial class Player : CharacterBody2D
         // Blink by fading the sprite on and off while hits are being ignored.
         bool dim = Invulnerability.IsActive && (int)(Invulnerability.TimeLeft * BlinkRate) % 2 == 0;
         _sprite.Modulate = dim ? new Color(1, 1, 1, 0.3f) : Colors.White;
+    }
+
+    /// <summary>
+    /// Picks the sprite animation from what the body is doing: hurt just after a hit, jump (rising or
+    /// falling frame) in the air, run while moving on the floor, otherwise idle. Only the look changes;
+    /// movement and collision don't depend on it.
+    /// </summary>
+    private void UpdateAnimation(float delta)
+    {
+        _hurtPoseLeft = Mathf.Max(_hurtPoseLeft - delta, 0f);
+
+        if (Mathf.Abs(Velocity.X) > RunAnimationThreshold)
+        {
+            _sprite.FlipH = Velocity.X < 0f;
+        }
+
+        if (_hurtPoseLeft > 0f)
+        {
+            Play("hurt");
+        }
+        else if (!IsOnFloor())
+        {
+            Play("jump");
+            _sprite.Frame = Velocity.Y < 0f ? 0 : 1;
+        }
+        else
+        {
+            Play(Mathf.Abs(Velocity.X) > RunAnimationThreshold ? "run" : "idle");
+        }
+    }
+
+    private void Play(string animation)
+    {
+        if (_sprite.Animation != animation)
+        {
+            _sprite.Play(animation);
+        }
     }
 
     private void UpdateMelee(float delta)
