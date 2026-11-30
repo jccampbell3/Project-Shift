@@ -89,6 +89,23 @@ public sealed class KeepSlots
         return moved;
     }
 
+    /// <summary>Replaces every keep slot with the given stacks, for example when loading a save.</summary>
+    /// <exception cref="ArgumentException">Thrown when the number of slots doesn't match <see cref="SlotCount"/>.</exception>
+    internal void Restore(IReadOnlyList<ItemStack?> slots)
+    {
+        if (slots.Count != _slots.Length)
+        {
+            throw new ArgumentException($"Expected {_slots.Length} slots but got {slots.Count}.", nameof(slots));
+        }
+
+        for (int i = 0; i < slots.Count; i++)
+        {
+            _slots[i] = slots[i];
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>Total amount of the item across all keep slots.</summary>
     public int Count(Item item)
     {

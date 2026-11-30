@@ -1,0 +1,241 @@
+namespace Shift.Core;
+
+/// <summary>One skill in a save file.</summary>
+public sealed class SkillSave
+{
+    public string? Name { get; set; }
+
+    public int Level { get; set; }
+
+    public int Xp { get; set; }
+
+    public int LevelCap { get; set; }
+}
+
+/// <summary>An amount of one item in a save file, stored by item id.</summary>
+public sealed class StackSave
+{
+    public string? ItemId { get; set; }
+
+    public int Count { get; set; }
+}
+
+/// <summary>A filled slot in a save file (inventory or keep slots). Empty slots are not stored.</summary>
+public sealed class SlotSave
+{
+    public int Slot { get; set; }
+
+    public string? ItemId { get; set; }
+
+    public int Count { get; set; }
+}
+
+/// <summary>How many tiers of one upgrade track have been bought.</summary>
+public sealed class UpgradeSave
+{
+    public string? TrackId { get; set; }
+
+    public int Level { get; set; }
+}
+
+/// <summary>What <see cref="SaveData.ApplyTo"/> did. Warnings list anything in the save it skipped or fixed.</summary>
+public sealed record SaveApplyReport(IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Everything that is kept between play sessions: skills, inventory, bank, keep slots and upgrade tiers.
+/// It is a plain data object so it can be turned into JSON by <see cref="SaveSerializer"/>.
+/// <see cref="Capture"/> copies the live game objects into it and <see cref="ApplyTo"/> copies it back.
+/// This class has no Godot references.
+/// </summary>
+public sealed class SaveData
+{
+    /// <summary>The save format version this code writes. Bump it when the format changes.</summary>
+    public const int CurrentVersion = 1;
+
+    public int Version { get; set; } = CurrentVersion;
+
+    public List<SkillSave?> Skills { get; set; } = new();
+
+    /// <summary>How many slots the inventory had, so bag upgrades survive a reload.</summary>
+    public int InventorySlotCount { get; set; }
+
+    public List<SlotSave?> Inventory { get; set; } = new();
+
+    public List<StackSave?> Bank { get; set; } = new();
+
+    public List<SlotSave?> KeepSlots { get; set; } = new();
+
+    public List<UpgradeSave?> Upgrades { get; set; } = new();
+
+    /// <summary>Copies the current game state into a new save.</summary>
+    public static SaveData Capture(SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop)
+    {
+        ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(bank);
+        ArgumentNullException.ThrowIfNull(keepSlots);
+        ArgumentNullException.ThrowIfNull(shop);
+
+        return new SaveData
+        {
+            Skills = skills
+                .Select(s => (SkillSave?)new SkillSave { Name = s.Name, Level = s.Level, Xp = s.Xp, LevelCap = s.LevelCap })
+                .ToList(),
+            InventorySlotCount = inventory.SlotCount,
+            Inventory = CaptureSlots(inventory.Slots),
+            Bank = bank.Items
+                .Select(s => (StackSave?)new StackSave { ItemId = s.Item.Id, Count = s.Count })
+                .ToList(),
+            KeepSlots = CaptureSlots(keepSlots.Slots),
+            Upgrades = shop.Tracks
+                .Select(t => (UpgradeSave?)new UpgradeSave { TrackId = t.Id, Level = t.Level })
+                .ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Replaces the game state with this save. The inventory, bank and keep slots are emptied first.
+    /// Anything in the save that doesn't fit the game (an unknown item, skill or upgrade, a bad slot or
+    /// an out-of-range number) is skipped or clamped and listed in the report, so a damaged save never
+    /// throws. Skills and upgrades the save doesn't mention keep their current values.
+    /// </summary>
+    public SaveApplyReport ApplyTo(
+        SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(bank);
+        ArgumentNullException.ThrowIfNull(keepSlots);
+        ArgumentNullException.ThrowIfNull(shop);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        var warnings = new List<string>();
+
+        ApplySkills(skills, warnings);
+        ApplyUpgrades(shop, warnings);
+
+        inventory.Clear();
+        if (InventorySlotCount > inventory.SlotCount)
+        {
+            inventory.AddSlots(InventorySlotCount - inventory.SlotCount);
+        }
+
+        inventory.Restore(ReadSlots(Inventory, inventory.SlotCount, catalog, "inventory", warnings));
+
+        bank.Clear();
+        bank.Restore(ReadBank(catalog, warnings));
+
+        keepSlots.Restore(ReadSlots(KeepSlots, keepSlots.SlotCount, catalog, "keep slot", warnings));
+
+        return new SaveApplyReport(warnings);
+    }
+
+    private void ApplySkills(SkillSet skills, List<string> warnings)
+    {
+        foreach (var save in Skills ?? new())
+        {
+            if (save?.Name is null || !skills.TryGet(save.Name, out Skill? skill) || skill is null)
+            {
+                warnings.Add($"Skipped unknown skill '{save?.Name}'.");
+                continue;
+            }
+
+            if (!skill.Restore(save.Level, save.Xp, save.LevelCap))
+            {
+                warnings.Add($"Fixed out-of-range values for skill '{skill.Name}'.");
+            }
+        }
+    }
+
+    private void ApplyUpgrades(Shop shop, List<string> warnings)
+    {
+        foreach (var save in Upgrades ?? new())
+        {
+            if (save?.TrackId is null || shop.Get(save.TrackId) is not { } track)
+            {
+                warnings.Add($"Skipped unknown upgrade '{save?.TrackId}'.");
+                continue;
+            }
+
+            if (!track.Restore(save.Level))
+            {
+                warnings.Add($"Fixed out-of-range level for upgrade '{track.Id}'.");
+            }
+        }
+    }
+
+    private List<ItemStack> ReadBank(ItemCatalog catalog, List<string> warnings)
+    {
+        var stacks = new List<ItemStack>();
+        foreach (var save in Bank ?? new())
+        {
+            if (TryReadStack(save?.ItemId, save?.Count ?? 0, int.MaxValue, catalog, "bank", warnings) is { } stack)
+            {
+                stacks.Add(stack);
+            }
+        }
+
+        return stacks;
+    }
+
+    private static ItemStack?[] ReadSlots(
+        List<SlotSave?>? saves, int slotCount, ItemCatalog catalog, string where, List<string> warnings)
+    {
+        var slots = new ItemStack?[slotCount];
+        foreach (var save in saves ?? new())
+        {
+            if (save is null || save.Slot < 0 || save.Slot >= slotCount || slots[save.Slot] is not null)
+            {
+                warnings.Add($"Skipped a bad {where} slot ({save?.Slot}).");
+                continue;
+            }
+
+            slots[save.Slot] = TryReadStack(save.ItemId, save.Count, null, catalog, where, warnings);
+        }
+
+        return slots;
+    }
+
+    /// <summary>
+    /// Turns a stored id and count into a stack, or null if it can't be used. A count above the limit
+    /// (the item's stack size when <paramref name="maxCount"/> is null) is clamped.
+    /// </summary>
+    private static ItemStack? TryReadStack(
+        string? itemId, int count, int? maxCount, ItemCatalog catalog, string where, List<string> warnings)
+    {
+        if (!catalog.TryGet(itemId, out Item? item) || item is null)
+        {
+            warnings.Add($"Skipped unknown item '{itemId}' in the {where}.");
+            return null;
+        }
+
+        if (count <= 0)
+        {
+            warnings.Add($"Skipped {item.Name} with a count of {count} in the {where}.");
+            return null;
+        }
+
+        int limit = maxCount ?? item.MaxStackSize;
+        if (count > limit)
+        {
+            warnings.Add($"Reduced {item.Name} from {count} to {limit} in the {where}.");
+            count = limit;
+        }
+
+        return new ItemStack(item, count);
+    }
+
+    private static List<SlotSave?> CaptureSlots(IReadOnlyList<ItemStack?> slots)
+    {
+        var saves = new List<SlotSave?>();
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i] is { } stack)
+            {
+                saves.Add(new SlotSave { Slot = i, ItemId = stack.Item.Id, Count = stack.Count });
+            }
+        }
+
+        return saves;
+    }
+}

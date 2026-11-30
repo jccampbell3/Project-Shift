@@ -5,6 +5,7 @@ using Shift.Core;
 /// The hub overworld. Places the player at the spawn point when the hub loads (or beside the rift
 /// they just came out of), sends them back there if they ever fall into the kill zone below the map, and opens the bank
 /// screen when the player uses a bank chest and the shop screen when they use the shop stall.
+/// The game auto-saves every time the hub loads.
 /// </summary>
 public partial class Hub : Node2D
 {
@@ -40,6 +41,9 @@ public partial class Hub : Node2D
         }
 
         RespawnPlayer();
+
+        // Arriving in the hub (starting the game, leaving a rift or dying) is a safe point, so save.
+        GameState.Instance.Save();
 
         // Coming back out of a rift: stand beside that rift instead of at the usual spawn point.
         if (SceneTransition.Instance.Travel.TryTakePendingSpawn(AreaLoader.HubId, out ReturnPoint spot))

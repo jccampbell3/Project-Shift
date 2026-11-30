@@ -195,6 +195,23 @@ public sealed class Inventory
         return removed;
     }
 
+    /// <summary>Replaces every slot with the given stacks, for example when loading a save.</summary>
+    /// <exception cref="ArgumentException">Thrown when the number of slots doesn't match <see cref="SlotCount"/>.</exception>
+    internal void Restore(IReadOnlyList<ItemStack?> slots)
+    {
+        if (slots.Count != _slots.Count)
+        {
+            throw new ArgumentException($"Expected {_slots.Count} slots but got {slots.Count}.", nameof(slots));
+        }
+
+        for (int i = 0; i < slots.Count; i++)
+        {
+            _slots[i] = slots[i];
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>Adds empty slots at the end, for example from a bag upgrade.</summary>
     public void AddSlots(int extraSlots)
     {
