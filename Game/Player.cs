@@ -2,9 +2,9 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, and skills.
+/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, and gathering.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
-/// <see cref="Shift.Core.Invulnerability"/> and <see cref="CombatSkill"/> in Shift.Core.
+/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/> and <see cref="MiningSkill"/> in Shift.Core.
 /// </summary>
 public partial class Player : CharacterBody2D
 {
@@ -42,9 +42,16 @@ public partial class Player : CharacterBody2D
     /// <summary>The Combat skill. It earns XP by hitting and defeating enemies and scales melee damage.</summary>
     public CombatSkill Combat { get; }
 
+    /// <summary>The Mining skill. It earns XP from ore nodes and makes mining faster.</summary>
+    public MiningSkill Mining { get; }
+
+    /// <summary>What the player is carrying. Gathered resources go here.</summary>
+    public Inventory Inventory { get; } = new();
+
     public Player()
     {
         Combat = CombatSkill.AddTo(Skills);
+        Mining = MiningSkill.AddTo(Skills);
         Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
     }
 
@@ -88,6 +95,69 @@ public partial class Player : CharacterBody2D
 
         UpdateMelee((float)delta);
         UpdateInvulnerability((float)delta);
+
+        if (Input.IsActionJustPressed("interact"))
+        {
+            TryInteract();
+        }
+    }
+
+    /// <summary>
+    /// Starts gathering from the closest resource node in range, using the skill that node asks for.
+    /// Returns what happened, or null if no node is in range.
+    /// </summary>
+    public GatherStartResult? TryInteract()
+    {
+        ResourceNodeView? node = FindClosestNodeInRange();
+        if (node == null)
+        {
+            return null;
+        }
+
+        if (!Skills.TryGet(node.SkillName, out Skill? skill) || skill == null)
+        {
+            GD.Print($"You don't have the {node.SkillName} skill.");
+            return null;
+        }
+
+        GatherStartResult result = node.TryStartGather(skill, Inventory);
+        switch (result)
+        {
+            case GatherStartResult.Started:
+                GD.Print($"{node.ActionVerb} started ({node.Node.GatherTimeFor(skill):0.0}s at {skill.Name} {skill.Level})");
+                break;
+            case GatherStartResult.InventoryFull:
+                GD.Print("Your inventory is full.");
+                break;
+            case GatherStartResult.Depleted:
+                GD.Print($"That node is depleted. It respawns in {Mathf.CeilToInt(node.Node.RespawnTimeLeft)}s.");
+                break;
+        }
+
+        return result;
+    }
+
+    private ResourceNodeView? FindClosestNodeInRange()
+    {
+        ResourceNodeView? closest = null;
+        float closestDistance = float.MaxValue;
+
+        foreach (Node candidate in GetTree().GetNodesInGroup(ResourceNodeView.GroupName))
+        {
+            if (candidate is not ResourceNodeView node || !node.PlayerInRange)
+            {
+                continue;
+            }
+
+            float distance = GlobalPosition.DistanceSquaredTo(node.GlobalPosition);
+            if (distance < closestDistance)
+            {
+                closest = node;
+                closestDistance = distance;
+            }
+        }
+
+        return closest;
     }
 
     /// <summary>

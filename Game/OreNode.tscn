@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://ResourceNode.tscn" id="1_base"]
+
+[node name="OreNode" instance=ExtResource("1_base")]
+ItemId = "copper_ore"
+ItemName = "Copper Ore"
+SkillName = "Mining"
+ActionVerb = "Mine"
+BaseGatherTime = 3.0
+RespawnTime = 10.0
+XpReward = 5
+ReadyColor = Color(0.72, 0.45, 0.25, 1)

@@ -39,6 +39,7 @@ dotnet test
 | A / D | Move left / right |
 | Space | Jump |
 | Left mouse click | Attack (aims at the mouse) |
+| E | Interact (mine ore) |
 
 ## Changelog
 
@@ -56,3 +57,4 @@ dotnet test
 - Added a Core skill and XP system: `XpCurve` (exponential, steeper from level 15), `Skill` with multi-level-up `AddXp`, a `LeveledUp` event, a level cap of 15 that can be unlocked to 20, and a tiered `GetBonus`; `SkillSet` to hold skills by name; unit tests.
 - Added the Combat skill: hitting an enemy gives 2 XP and defeating it gives its kill XP (default 20, set per enemy with `KillXp`); the training dummy gives none; melee damage scales with Combat level; Core `CombatSkill` with unit tests.
 - Added a Core limited inventory: `Item` (id, name, max stack size) and `Inventory` with fixed slots (default 20), stacking, add that returns what didn't fit, all-or-nothing remove, `IsFull`/`CanAdd`, `AddSlots` for bag upgrades, and a `Changed` event; unit tests.
+- Added the Mining skill and ore nodes: press E near a copper ore rock to mine it over time (3 s at level 1, faster as Mining levels up), gaining Copper Ore and 5 Mining XP; the rock depletes and respawns after 10 s; a reusable `ResourceNode.tscn` scene with an `OreNode.tscn` variant, two placed in the hub; Core `ResourceNode` and `MiningSkill` with unit tests.
