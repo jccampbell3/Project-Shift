@@ -2,7 +2,7 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, and gathering.
+/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, gathering, and opening the bank.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
 /// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/>, <see cref="MiningSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
 /// </summary>
@@ -51,6 +51,12 @@ public partial class Player : CharacterBody2D
     /// <summary>What the player is carrying. Gathered resources go here.</summary>
     public Inventory Inventory { get; } = new();
 
+    /// <summary>
+    /// True while a menu such as the bank is open. The player then stands still and ignores
+    /// move, jump, attack and interact, so clicking a menu button doesn't also swing the sword.
+    /// </summary>
+    public bool IsBusy { get; set; }
+
     public Player()
     {
         Combat = CombatSkill.AddTo(Skills);
@@ -88,14 +94,14 @@ public partial class Player : CharacterBody2D
         }
 
         // Jump: only allowed while standing on the floor. Negative Y is up.
-        if (Input.IsActionJustPressed("jump") && IsOnFloor())
+        if (!IsBusy && Input.IsActionJustPressed("jump") && IsOnFloor())
         {
             velocity.Y = -Stats.JumpForce;
             Agility.AwardJump();
         }
 
         // Run: -1 (left), 0 (none or both), or +1 (right). Agility makes the run faster.
-        float direction = Input.GetAxis("move_left", "move_right");
+        float direction = IsBusy ? 0f : Input.GetAxis("move_left", "move_right");
         velocity.X = direction * RunSpeed;
 
         Velocity = velocity;
@@ -108,18 +114,26 @@ public partial class Player : CharacterBody2D
         UpdateMelee((float)delta);
         UpdateInvulnerability((float)delta);
 
-        if (Input.IsActionJustPressed("interact"))
+        if (!IsBusy && Input.IsActionJustPressed("interact"))
         {
             TryInteract();
         }
     }
 
     /// <summary>
-    /// Starts gathering from the closest resource node in range, using the skill that node asks for.
-    /// Returns what happened, or null if no node is in range.
+    /// Interacts with whatever is in range. A bank chest in range opens first; otherwise the player
+    /// starts gathering from the closest resource node, using the skill that node asks for.
+    /// Returns the gather result, or null if nothing was gathered.
     /// </summary>
     public GatherStartResult? TryInteract()
     {
+        BankChest? chest = FindBankChestInRange();
+        if (chest != null)
+        {
+            chest.Open(Inventory);
+            return null;
+        }
+
         ResourceNodeView? node = FindClosestNodeInRange();
         if (node == null)
         {
@@ -147,6 +161,19 @@ public partial class Player : CharacterBody2D
         }
 
         return result;
+    }
+
+    private BankChest? FindBankChestInRange()
+    {
+        foreach (Node candidate in GetTree().GetNodesInGroup(BankChest.GroupName))
+        {
+            if (candidate is BankChest chest && chest.PlayerInRange)
+            {
+                return chest;
+            }
+        }
+
+        return null;
     }
 
     private ResourceNodeView? FindClosestNodeInRange()
@@ -201,7 +228,7 @@ public partial class Player : CharacterBody2D
     {
         Melee.Update(delta);
 
-        if (Input.IsActionJustPressed("attack"))
+        if (!IsBusy && Input.IsActionJustPressed("attack"))
         {
             TryAttackToward(GetGlobalMousePosition());
         }

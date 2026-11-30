@@ -1,10 +1,12 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://TrainingDummy.tscn" id="3_dummy"]
 [ext_resource type="PackedScene" path="res://Enemy.tscn" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://OreNode.tscn" id="5_ore"]
+[ext_resource type="PackedScene" path="res://BankChest.tscn" id="6_bank"]
+[ext_resource type="Script" path="res://BankPanel.cs" id="7_bankpanel"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -168,25 +170,6 @@ position = Vector2(0, 70)
 
 [node name="Markers" type="Node2D" parent="."]
 
-[node name="BankMarker" type="Marker2D" parent="Markers"]
-position = Vector2(-1350, 100)
-
-[node name="Placeholder" type="ColorRect" parent="Markers/BankMarker"]
-offset_left = -32.0
-offset_top = -96.0
-offset_right = 32.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.85, 0.7, 0.2, 0.6)
-
-[node name="Label" type="Label" parent="Markers/BankMarker"]
-offset_left = -60.0
-offset_top = -124.0
-offset_right = 60.0
-offset_bottom = -100.0
-text = "Bank (coming soon)"
-horizontal_alignment = 1
-
 [node name="ShopMarker" type="Marker2D" parent="Markers"]
 position = Vector2(-300, 100)
 
@@ -237,6 +220,9 @@ position = Vector2(400, 24)
 position = Vector2(-800, 84)
 StartDirection = -1
 
+[node name="BankChest" parent="." instance=ExtResource("6_bank")]
+position = Vector2(-1350, 100)
+
 [node name="ResourceNodes" type="Node2D" parent="."]
 
 [node name="OreNodeGround" parent="ResourceNodes" instance=ExtResource("5_ore")]
@@ -255,3 +241,6 @@ shape = SubResource("RectangleShape2D_killzone")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 position = Vector2(0, 70)
+
+[node name="BankPanel" type="CanvasLayer" parent="."]
+script = ExtResource("7_bankpanel")

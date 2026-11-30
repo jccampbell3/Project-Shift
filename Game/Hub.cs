@@ -2,18 +2,30 @@ using Godot;
 
 /// <summary>
 /// The hub overworld. Places the player at the spawn point when the hub loads,
-/// and sends them back there if they ever fall into the kill zone below the map.
+/// sends them back there if they ever fall into the kill zone below the map, and opens the bank
+/// screen when the player uses a bank chest.
 /// </summary>
 public partial class Hub : Node2D
 {
     private Player _player = null!;
     private Marker2D _spawn = null!;
+    private BankPanel _bankPanel = null!;
 
     public override void _Ready()
     {
         _player = GetNode<Player>("Player");
         _spawn = GetNode<Marker2D>("PlayerSpawn");
         GetNode<Area2D>("KillZone").BodyEntered += OnKillZoneBodyEntered;
+
+        // Every bank chest in the hub opens the same bank screen.
+        _bankPanel = GetNode<BankPanel>("BankPanel");
+        foreach (Node node in GetTree().GetNodesInGroup(BankChest.GroupName))
+        {
+            if (node is BankChest chest)
+            {
+                chest.Opened += inventory => _bankPanel.Open(chest.Bank, inventory, _player);
+            }
+        }
 
         RespawnPlayer();
     }

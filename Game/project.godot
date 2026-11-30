@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 [autoload]
 
 AreaManager="*res://AreaManager.cs"
+GameState="*res://GameState.cs"
 
 [dotnet]
 
