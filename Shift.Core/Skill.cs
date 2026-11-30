@@ -161,6 +161,24 @@ public sealed class Skill
     }
 
     /// <summary>
+    /// Takes XP away from the progress toward the next level, for example as a death penalty.
+    /// It never goes below 0 XP, so the skill never loses a level.
+    /// </summary>
+    /// <returns>How much XP was actually removed.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="amount"/> is negative.</exception>
+    public int RemoveXp(int amount)
+    {
+        if (amount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "XP amount cannot be negative.");
+        }
+
+        int removed = Math.Min(amount, Xp);
+        Xp -= removed;
+        return removed;
+    }
+
+    /// <summary>
     /// Raises the level cap, for example when the player picks up a cap-unlock item.
     /// The skill can then gain XP again; XP discarded at the old cap is not returned.
     /// </summary>

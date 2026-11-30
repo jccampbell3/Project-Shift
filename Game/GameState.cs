@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using Shift.Core;
 
@@ -5,14 +6,14 @@ using Shift.Core;
 /// Always-loaded node (autoload) that holds the player's progress, which has to outlive any one
 /// scene. Scenes such as the hub and rifts are freed and reloaded as the player travels, so the
 /// Player node is rebuilt each time and reads its skills and inventory from here.
-/// The bank is never touched by death or rifts.
+/// Dying in a rift empties the inventory and the bank; only the keep slots survive.
 /// </summary>
 public partial class GameState : Node
 {
     /// <summary>The single GameState, available from any script.</summary>
     public static GameState Instance { get; private set; } = null!;
 
-    /// <summary>The hub bank. Items stored here are safe from death and rifts.</summary>
+    /// <summary>The hub bank. It is emptied if the player dies in a rift.</summary>
     public Bank Bank { get; } = new();
 
     /// <summary>All of the player's skills. They carry over between the hub and rifts.</summary>
@@ -30,6 +31,11 @@ public partial class GameState : Node
     /// <summary>What the player is carrying. It carries over between the hub and rifts.</summary>
     public Inventory Inventory { get; } = new();
 
+    /// <summary>
+    /// Three protected slots. Items here survive death and stay here until the player moves them out.
+    /// </summary>
+    public KeepSlots KeepSlots { get; } = new();
+
     public GameState()
     {
         Combat = CombatSkill.AddTo(Skills);
@@ -41,5 +47,21 @@ public partial class GameState : Node
     public override void _EnterTree()
     {
         Instance = this;
+    }
+
+    /// <summary>
+    /// Takes the death penalty: empties the inventory and the bank, and takes 30% of each skill's
+    /// progress toward its next level. Keep slots aren't passed in, so they're safe.
+    /// </summary>
+    public DeathResult ApplyDeathPenalty()
+    {
+        DeathResult result = DeathPenalty.Apply(Inventory, Bank, Skills);
+
+        int itemsLost = result.ItemsLost.Sum(stack => stack.Count);
+        int bankItemsLost = result.BankItemsLost.Sum(stack => stack.Count);
+        string xpLost = string.Join(", ", result.XpLost.Select(loss => $"{loss.Skill.Name} -{loss.XpLost} XP"));
+        GD.Print($"You died. Lost {itemsLost} carried items and {bankItemsLost} banked items. {xpLost}.");
+
+        return result;
     }
 }

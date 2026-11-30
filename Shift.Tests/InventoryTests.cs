@@ -346,4 +346,60 @@ public class InventoryTests
 
         Assert.Equal(0, calls);
     }
+
+    // --- TakeSlot and Clear ---
+
+    [Fact]
+    public void TakeSlot_ReturnsStackAndEmptiesSlot()
+    {
+        var ore = new Item("copper_ore", "Copper Ore", 10);
+        var inventory = new Inventory(3);
+        inventory.Add(ore, 7);
+        int changes = 0;
+        inventory.Changed += () => changes++;
+
+        ItemStack? taken = inventory.TakeSlot(0);
+
+        Assert.Equal(new ItemStack(ore, 7), taken);
+        Assert.Null(inventory.Slots[0]);
+        Assert.Equal(0, inventory.Count(ore));
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void TakeSlot_EmptySlot_ReturnsNullWithoutChange()
+    {
+        var inventory = new Inventory(3);
+        int changes = 0;
+        inventory.Changed += () => changes++;
+
+        Assert.Null(inventory.TakeSlot(1));
+        Assert.Equal(0, changes);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void TakeSlot_OutOfRange_Throws(int index)
+    {
+        var inventory = new Inventory(3);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => inventory.TakeSlot(index));
+    }
+
+    [Fact]
+    public void Clear_EmptiesEverySlotAndReturnsWhatWasRemoved()
+    {
+        var ore = new Item("copper_ore", "Copper Ore", 10);
+        var coin = new Item("coin", "Coin");
+        var inventory = new Inventory(4);
+        inventory.Add(ore, 15);
+        inventory.Add(coin, 3);
+
+        IReadOnlyList<ItemStack> removed = inventory.Clear();
+
+        Assert.Equal(new[] { new ItemStack(ore, 10), new ItemStack(ore, 5), new ItemStack(coin, 3) }, removed);
+        Assert.Equal(4, inventory.FreeSlots);
+        Assert.Equal(4, inventory.SlotCount);
+    }
 }

@@ -70,6 +70,7 @@ public partial class Player : CharacterBody2D
     {
         _sprite = GetNode<ColorRect>("Sprite");
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
+        Health.Died += OnDied;
         _swordPivot = GetNode<Node2D>("SwordPivot");
         _sword = GetNode<ColorRect>("SwordPivot/Sword");
         _hitbox = GetNode<Area2D>("SwordPivot/Hitbox");
@@ -248,6 +249,24 @@ public partial class Player : CharacterBody2D
         Health.Health.TakeDamage(damage);
         GD.Print($"Player hit for {damage}. Health: {Health.Health.CurrentHealth}/{Health.Health.MaxHealth}");
         return true;
+    }
+
+    /// <summary>
+    /// Dying in a rift takes the death penalty and sends the player back to the hub.
+    /// Nothing in the hub can kill the player, but if something does, health just refills.
+    /// </summary>
+    private void OnDied()
+    {
+        if (SceneTransition.Instance.Travel.IsInRift)
+        {
+            // Stand still and ignore input during the fade out.
+            IsBusy = true;
+            SceneTransition.Instance.DieInRift();
+        }
+        else
+        {
+            Health.Reset();
+        }
     }
 
     private void UpdateInvulnerability(float delta)
