@@ -18,6 +18,12 @@ public sealed class SkillSet : IEnumerable<Skill>
     /// <summary>Fires when any skill in the set levels up, with that skill and its new level.</summary>
     public event Action<Skill, int>? SkillLeveledUp;
 
+    /// <summary>
+    /// Fires when any skill's XP, level or cap changes, with that skill.
+    /// See <see cref="Skill.Changed"/>.
+    /// </summary>
+    public event Action<Skill>? SkillChanged;
+
     /// <summary>Adds a skill to the set.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="skill"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when a skill with the same name is already in the set.</exception>
@@ -31,6 +37,7 @@ public sealed class SkillSet : IEnumerable<Skill>
         }
 
         skill.LeveledUp += newLevel => SkillLeveledUp?.Invoke(skill, newLevel);
+        skill.Changed += () => SkillChanged?.Invoke(skill);
     }
 
     /// <summary>True if a skill with this name is in the set.</summary>

@@ -1,0 +1,279 @@
+using System.Collections.Generic;
+using Godot;
+using Shift.Core;
+
+/// <summary>
+/// Placeholder heads-up display: a health bar and one level + XP bar per skill at the top left, the
+/// keep slots at the top right, and the inventory slots along the bottom. All the numbers and text
+/// come from the Core <see cref="HudModel"/>, which listens to Core events, so this script never
+/// polls; it only redraws the part that changed. The UI is built in code like the bank and shop
+/// screens, so there is no layout to keep in sync while it is still a placeholder.
+/// Call <see cref="Bind"/> once the player exists. Leaving the scene unbinds everything, because the
+/// skills and inventory live in <see cref="GameState"/> and outlive this node.
+/// </summary>
+public partial class Hud : CanvasLayer
+{
+    /// <summary>Inventory slots shown per row along the bottom of the screen.</summary>
+    [Export] public int InventoryColumns { get; set; } = 10;
+
+    private const int FontSize = 12;
+    private static readonly Vector2 SlotSize = new(96, 30);
+    private static readonly Color HealthColor = new(0.85f, 0.2f, 0.2f);
+    private static readonly Color XpColor = new(0.3f, 0.65f, 1f);
+    private static readonly Color MaxedColor = new(1f, 0.8f, 0.25f);
+
+    private HudModel? _model;
+    private HealthComponent? _healthComponent;
+
+    private ProgressBar _healthBar = null!;
+    private Label _healthLabel = null!;
+    private VBoxContainer _skillList = null!;
+    private GridContainer _inventoryGrid = null!;
+    private VBoxContainer _keepList = null!;
+
+    private readonly Dictionary<string, (ProgressBar Bar, Label Label)> _skillRows = new();
+    private readonly List<Label> _inventoryLabels = new();
+    private readonly List<Label> _keepLabels = new();
+
+    /// <summary>The health bar's text, such as "75 / 100". Used by headless checks.</summary>
+    public string HealthText => _healthLabel.Text;
+
+    /// <summary>The health bar's value right now.</summary>
+    public double HealthValue => _healthBar.Value;
+
+    /// <summary>The text shown for a skill, such as "Mining 4 (37/195 XP)", or null if it has no row.</summary>
+    public string? SkillText(string skillName) =>
+        _skillRows.TryGetValue(skillName, out var row) ? row.Label.Text : null;
+
+    /// <summary>The XP bar value for a skill, from 0 to 1, or -1 if it has no row.</summary>
+    public double SkillBarValue(string skillName) =>
+        _skillRows.TryGetValue(skillName, out var row) ? row.Bar.Value : -1;
+
+    /// <summary>The text in each inventory slot, in slot order. An empty slot shows an empty string.</summary>
+    public IReadOnlyList<string> InventoryTexts => TextsOf(_inventoryLabels);
+
+    /// <summary>The text in each keep slot, in slot order. An empty slot shows an empty string.</summary>
+    public IReadOnlyList<string> KeepSlotTexts => TextsOf(_keepLabels);
+
+    public override void _Ready() => BuildLayout();
+
+    public override void _ExitTree() => Unbind();
+
+    /// <summary>
+    /// Starts showing the player's health, skills, inventory and keep slots, and keeps them up to date.
+    /// Binding again replaces the old binding.
+    /// </summary>
+    public void Bind(HealthComponent health, SkillSet skills, Inventory inventory, KeepSlots keepSlots)
+    {
+        Unbind();
+
+        _healthComponent = health;
+        _healthComponent.HealthReplaced += OnHealthReplaced;
+
+        _model = new HudModel(health.Health, skills, inventory, keepSlots);
+        _model.HealthChanged += ShowHealth;
+        _model.SkillChanged += ShowSkill;
+        _model.InventoryChanged += ShowInventory;
+        _model.KeepSlotsChanged += ShowKeepSlots;
+
+        ShowHealth(_model.Health);
+        BuildSkillRows(_model.Skills);
+        ShowInventory(_model.InventorySlots);
+        ShowKeepSlots(_model.KeepSlotDisplays);
+    }
+
+    /// <summary>Stops listening to the player and the Core objects.</summary>
+    public void Unbind()
+    {
+        if (_healthComponent != null)
+        {
+            _healthComponent.HealthReplaced -= OnHealthReplaced;
+            _healthComponent = null;
+        }
+
+        _model?.Dispose();
+        _model = null;
+    }
+
+    // The player gets a fresh Health object when it respawns, so follow it.
+    private void OnHealthReplaced(Health health) => _model?.AttachHealth(health);
+
+    private void ShowHealth(HealthDisplay display)
+    {
+        _healthBar.Value = display.Fraction;
+        _healthLabel.Text = display.Text;
+    }
+
+    private void ShowSkill(SkillDisplay display)
+    {
+        if (!_skillRows.TryGetValue(display.Name, out var row))
+        {
+            row = AddSkillRow(display.Name);
+        }
+
+        row.Bar.Value = display.Fraction;
+        row.Label.Text = display.Text;
+        row.Bar.AddThemeStyleboxOverride("fill", Fill(display.IsAtCap ? MaxedColor : XpColor));
+    }
+
+    private void ShowInventory(IReadOnlyList<SlotDisplay> slots) =>
+        ShowSlots(slots, _inventoryGrid, _inventoryLabels);
+
+    private void ShowKeepSlots(IReadOnlyList<SlotDisplay> slots) =>
+        ShowSlots(slots, _keepList, _keepLabels);
+
+    /// <summary>Writes each slot's text, adding or removing slot boxes if the slot count changed.</summary>
+    private static void ShowSlots(IReadOnlyList<SlotDisplay> slots, Container parent, List<Label> labels)
+    {
+        while (labels.Count < slots.Count)
+        {
+            labels.Add(AddSlotBox(parent));
+        }
+
+        while (labels.Count > slots.Count)
+        {
+            Node box = labels[^1].GetParent();
+            labels.RemoveAt(labels.Count - 1);
+            parent.RemoveChild(box);
+            box.QueueFree();
+        }
+
+        for (int i = 0; i < slots.Count; i++)
+        {
+            labels[i].Text = slots[i].Text;
+            labels[i].TooltipText = slots[i].Text;
+        }
+    }
+
+    private void BuildSkillRows(IReadOnlyList<SkillDisplay> skills)
+    {
+        foreach (SkillDisplay skill in skills)
+        {
+            ShowSkill(skill);
+        }
+    }
+
+    private (ProgressBar Bar, Label Label) AddSkillRow(string name)
+    {
+        var (bar, label) = MakeBar(new Vector2(220, 18), XpColor);
+        _skillList.AddChild(bar);
+        _skillRows[name] = (bar, label);
+        return (bar, label);
+    }
+
+    private void BuildLayout()
+    {
+        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(root);
+
+        // Top left: health bar, then the skills.
+        var stats = new VBoxContainer { Position = new Vector2(12, 12), MouseFilter = Control.MouseFilterEnum.Ignore };
+        stats.AddThemeConstantOverride("separation", 4);
+        root.AddChild(stats);
+
+        (_healthBar, _healthLabel) = MakeBar(new Vector2(220, 24), HealthColor);
+        stats.AddChild(_healthBar);
+
+        _skillList = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _skillList.AddThemeConstantOverride("separation", 3);
+        stats.AddChild(_skillList);
+
+        // Top right: keep slots.
+        var keepPanel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        keepPanel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        keepPanel.GrowHorizontal = Control.GrowDirection.Begin;
+        keepPanel.OffsetLeft = -(SlotSize.X + 12);
+        keepPanel.OffsetRight = -12;
+        keepPanel.OffsetTop = 12;
+        keepPanel.AddChild(MakeLabel("Keep slots", FontSize));
+        _keepList = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _keepList.AddThemeConstantOverride("separation", 3);
+        keepPanel.AddChild(_keepList);
+        root.AddChild(keepPanel);
+
+        // Bottom centre: inventory grid.
+        var bottom = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        bottom.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        bottom.GrowHorizontal = Control.GrowDirection.Both;
+        bottom.GrowVertical = Control.GrowDirection.Begin;
+        bottom.OffsetBottom = -12;
+        bottom.Alignment = BoxContainer.AlignmentMode.End;
+        bottom.AddChild(MakeLabel("Inventory", FontSize));
+        _inventoryGrid = new GridContainer { Columns = InventoryColumns, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _inventoryGrid.AddThemeConstantOverride("h_separation", 3);
+        _inventoryGrid.AddThemeConstantOverride("v_separation", 3);
+        bottom.AddChild(_inventoryGrid);
+        root.AddChild(bottom);
+    }
+
+    private static (ProgressBar Bar, Label Label) MakeBar(Vector2 size, Color fill)
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Step = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = size,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        bar.AddThemeStyleboxOverride("background", Fill(new Color(0, 0, 0, 0.55f)));
+        bar.AddThemeStyleboxOverride("fill", Fill(fill));
+
+        Label label = MakeLabel("", FontSize);
+        label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        bar.AddChild(label);
+        return (bar, label);
+    }
+
+    private static Label AddSlotBox(Container parent)
+    {
+        var box = new Panel { CustomMinimumSize = SlotSize, MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", Fill(new Color(0, 0, 0, 0.5f), new Color(1, 1, 1, 0.25f)));
+
+        Label label = MakeLabel("", FontSize - 1);
+        label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.ClipText = true;
+        box.AddChild(label);
+
+        parent.AddChild(box);
+        return label;
+    }
+
+    private static Label MakeLabel(string text, int fontSize)
+    {
+        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 4);
+        return label;
+    }
+
+    private static StyleBoxFlat Fill(Color color, Color? border = null)
+    {
+        var style = new StyleBoxFlat { BgColor = color };
+        if (border is { } b)
+        {
+            style.BorderColor = b;
+            style.SetBorderWidthAll(1);
+        }
+
+        return style;
+    }
+
+    private static IReadOnlyList<string> TextsOf(List<Label> labels)
+    {
+        var texts = new string[labels.Count];
+        for (int i = 0; i < labels.Count; i++)
+        {
+            texts[i] = labels[i].Text;
+        }
+
+        return texts;
+    }
+}

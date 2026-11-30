@@ -39,6 +39,19 @@ public sealed class Health
     /// <summary>Fires once, when health first reaches 0.</summary>
     public event Action? Died;
 
+    /// <summary>
+    /// Fires after healing that actually raised health. The value is the health actually gained,
+    /// which can be less than the amount passed in when health is near max.
+    /// </summary>
+    public event Action<int>? Healed;
+
+    /// <summary>
+    /// Fires whenever <see cref="CurrentHealth"/> changes, from damage or healing.
+    /// It fires after <see cref="Damaged"/> or <see cref="Healed"/> and before <see cref="Died"/>,
+    /// so a health bar can listen to this one event.
+    /// </summary>
+    public event Action? Changed;
+
     /// <summary>Lowers health by <paramref name="amount"/>. Does nothing if already dead or the amount is 0.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="amount"/> is negative.</exception>
     public void TakeDamage(int amount)
@@ -54,6 +67,7 @@ public sealed class Health
         CurrentHealth = HealthMath.Clamp(CurrentHealth - amount, MaxHealth);
 
         Damaged?.Invoke(before - CurrentHealth);
+        Changed?.Invoke();
 
         if (IsDead)
         {
@@ -73,7 +87,14 @@ public sealed class Health
         }
 
         // Add only the room left below max, so a huge amount can't overflow int.
+        int before = CurrentHealth;
         CurrentHealth = HealthMath.Clamp(CurrentHealth + Math.Min(amount, MaxHealth - CurrentHealth), MaxHealth);
+
+        if (CurrentHealth != before)
+        {
+            Healed?.Invoke(CurrentHealth - before);
+            Changed?.Invoke();
+        }
     }
 
     private static void ThrowIfNegative(int amount)

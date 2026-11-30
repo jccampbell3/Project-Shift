@@ -124,6 +124,13 @@ public sealed class Skill
     public event Action<int>? LeveledUp;
 
     /// <summary>
+    /// Fires once after anything a display shows changes: <see cref="Xp"/>, <see cref="Level"/>
+    /// or <see cref="LevelCap"/>. A big XP gain that raises three levels fires this once, after
+    /// every <see cref="LeveledUp"/>. Loading a save fires it too, but never <see cref="LeveledUp"/>.
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
     /// Adds XP and levels up as many times as the XP allows.
     /// XP left over once the skill hits its cap is discarded.
     /// </summary>
@@ -147,6 +154,7 @@ public sealed class Skill
             if (remaining < needed)
             {
                 Xp += remaining;
+                remaining = 0;
                 break;
             }
 
@@ -155,6 +163,11 @@ public sealed class Skill
             Xp = 0;
             levelsGained++;
             LeveledUp?.Invoke(Level);
+        }
+
+        if (remaining != amount)
+        {
+            Changed?.Invoke();
         }
 
         return levelsGained;
@@ -175,6 +188,12 @@ public sealed class Skill
 
         int removed = Math.Min(amount, Xp);
         Xp -= removed;
+
+        if (removed > 0)
+        {
+            Changed?.Invoke();
+        }
+
         return removed;
     }
 
@@ -194,6 +213,7 @@ public sealed class Skill
         LevelCap = cap;
         Level = clampedLevel;
         Xp = clampedXp;
+        Changed?.Invoke();
 
         return cap == levelCap && clampedLevel == level && clampedXp == xp;
     }
@@ -213,6 +233,10 @@ public sealed class Skill
                 nameof(newCap), newCap, $"New cap must be between {LevelCap} and {XpCurve.MaxLevel}.");
         }
 
-        LevelCap = newCap;
+        if (newCap != LevelCap)
+        {
+            LevelCap = newCap;
+            Changed?.Invoke();
+        }
     }
 }
