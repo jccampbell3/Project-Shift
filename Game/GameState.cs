@@ -81,12 +81,6 @@ public partial class GameState : Node
 
     private bool _savePending;
 
-    /// <summary>
-    /// TESTING ONLY: coins put in the inventory when a new game starts (not when a save loads), so the
-    /// shop can be tried without farming first. Set to 0 before release.
-    /// </summary>
-    public const int TestStartingCoins = 500;
-
     public GameState()
     {
         Shop = new Shop(Weapon, Armor, Tools, Bag);
@@ -254,11 +248,7 @@ public partial class GameState : Node
     private void StartNewGame()
     {
         LoadedFromSave = false;
-        if (TestStartingCoins > 0)
-        {
-            Inventory.Add(LootTables.Coin, TestStartingCoins);
-            GD.Print($"Test start: added {TestStartingCoins} coins to the inventory.");
-        }
+        NewGame.Apply(Inventory);
     }
 
     /// <summary>

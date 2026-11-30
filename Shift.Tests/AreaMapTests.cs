@@ -58,7 +58,7 @@ public class AreaMapTests
     [Fact]
     public void Parse_HandlesWindowsLineEndings()
     {
-        AreaMap map = AreaMap.Parse(Small.Replace("\n", "\r\n"));
+        AreaMap map = AreaMap.Parse(Small.ReplaceLineEndings("\r\n"));
         Assert.Equal(10, map.Width);
     }
 
