@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
 AreaManager="*res://AreaManager.cs"
 GameState="*res://GameState.cs"
+SceneTransition="*res://SceneTransition.cs"
 
 [dotnet]
 

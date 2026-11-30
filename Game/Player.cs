@@ -36,34 +36,29 @@ public partial class Player : CharacterBody2D
     /// <summary>The window after a hit where more hits are ignored.</summary>
     public Invulnerability Invulnerability { get; } = new();
 
-    /// <summary>All of the player's skills.</summary>
-    public SkillSet Skills { get; } = new();
+    // Skills and inventory live in the GameState autoload, not on this node. Changing scenes
+    // (hub to rift and back) frees this Player and builds a new one, and progress must survive that.
+
+    /// <summary>All of the player's skills. Stored in <see cref="GameState"/>.</summary>
+    public SkillSet Skills => GameState.Instance.Skills;
 
     /// <summary>The Combat skill. It earns XP by hitting and defeating enemies and scales melee damage.</summary>
-    public CombatSkill Combat { get; }
+    public CombatSkill Combat => GameState.Instance.Combat;
 
     /// <summary>The Mining skill. It earns XP from ore nodes and makes mining faster.</summary>
-    public MiningSkill Mining { get; }
+    public MiningSkill Mining => GameState.Instance.Mining;
 
     /// <summary>The Agility skill. It earns XP from moving and jumping and makes the player run faster.</summary>
-    public AgilitySkill Agility { get; }
+    public AgilitySkill Agility => GameState.Instance.Agility;
 
-    /// <summary>What the player is carrying. Gathered resources go here.</summary>
-    public Inventory Inventory { get; } = new();
+    /// <summary>What the player is carrying. Gathered resources go here. Stored in <see cref="GameState"/>.</summary>
+    public Inventory Inventory => GameState.Instance.Inventory;
 
     /// <summary>
     /// True while a menu such as the bank is open. The player then stands still and ignores
     /// move, jump, attack and interact, so clicking a menu button doesn't also swing the sword.
     /// </summary>
     public bool IsBusy { get; set; }
-
-    public Player()
-    {
-        Combat = CombatSkill.AddTo(Skills);
-        Mining = MiningSkill.AddTo(Skills);
-        Agility = AgilitySkill.AddTo(Skills);
-        Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
-    }
 
     /// <summary>The damage one sword hit deals right now: the base melee damage scaled by Combat level.</summary>
     public int MeleeDamage => Combat.ScaleMelee(Melee.Stats).Damage;
@@ -121,8 +116,8 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Interacts with whatever is in range. A bank chest in range opens first; otherwise the player
-    /// starts gathering from the closest resource node, using the skill that node asks for.
+    /// Interacts with whatever is in range. A bank chest in range opens first, then a rift is entered
+    /// or a rift exit is used; otherwise the player starts gathering from the closest resource node, using the skill that node asks for.
     /// Returns the gather result, or null if nothing was gathered.
     /// </summary>
     public GatherStartResult? TryInteract()
@@ -131,6 +126,20 @@ public partial class Player : CharacterBody2D
         if (chest != null)
         {
             chest.Open(Inventory);
+            return null;
+        }
+
+        Rift? rift = FindRiftInRange();
+        if (rift != null)
+        {
+            rift.Enter();
+            return null;
+        }
+
+        RiftExit? exit = FindRiftExitInRange();
+        if (exit != null)
+        {
+            exit.Leave();
             return null;
         }
 
@@ -170,6 +179,32 @@ public partial class Player : CharacterBody2D
             if (candidate is BankChest chest && chest.PlayerInRange)
             {
                 return chest;
+            }
+        }
+
+        return null;
+    }
+
+    private Rift? FindRiftInRange()
+    {
+        foreach (Node candidate in GetTree().GetNodesInGroup(Rift.GroupName))
+        {
+            if (candidate is Rift rift && rift.PlayerInRange)
+            {
+                return rift;
+            }
+        }
+
+        return null;
+    }
+
+    private RiftExit? FindRiftExitInRange()
+    {
+        foreach (Node candidate in GetTree().GetNodesInGroup(RiftExit.GroupName))
+        {
+            if (candidate is RiftExit exit && exit.PlayerInRange)
+            {
+                return exit;
             }
         }
 

@@ -1,0 +1,48 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://RiftExit.cs" id="1_exit"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
+size = Vector2(128, 128)
+
+[node name="RiftExit" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_exit")
+
+[node name="InteractRange" type="CollisionShape2D" parent="."]
+position = Vector2(0, -64)
+shape = SubResource("RectangleShape2D_range")
+
+[node name="Glow" type="ColorRect" parent="."]
+offset_left = -40.0
+offset_top = -112.0
+offset_right = 40.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.3, 0.9, 0.8, 0.35)
+
+[node name="Core" type="ColorRect" parent="."]
+offset_left = -20.0
+offset_top = -100.0
+offset_right = 20.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.7, 1, 0.95, 0.9)
+
+[node name="Label" type="Label" parent="."]
+offset_left = -60.0
+offset_top = -140.0
+offset_right = 60.0
+offset_bottom = -116.0
+text = "Exit"
+horizontal_alignment = 1
+
+[node name="Prompt" type="Label" parent="."]
+visible = false
+offset_left = -80.0
+offset_top = -164.0
+offset_right = 80.0
+offset_bottom = -140.0
+text = "[E] Leave Rift"
+horizontal_alignment = 1

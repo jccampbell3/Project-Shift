@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://OreNode.tscn" id="5_ore"]
 [ext_resource type="PackedScene" path="res://BankChest.tscn" id="6_bank"]
 [ext_resource type="Script" path="res://BankPanel.cs" id="7_bankpanel"]
+[ext_resource type="PackedScene" path="res://Rift.tscn" id="8_rift"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -189,24 +190,8 @@ offset_bottom = -100.0
 text = "Shop (coming soon)"
 horizontal_alignment = 1
 
-[node name="RiftMarker" type="Marker2D" parent="Markers"]
+[node name="Rift" parent="." instance=ExtResource("8_rift")]
 position = Vector2(1350, 100)
-
-[node name="Placeholder" type="ColorRect" parent="Markers/RiftMarker"]
-offset_left = -32.0
-offset_top = -96.0
-offset_right = 32.0
-offset_bottom = 0.0
-mouse_filter = 2
-color = Color(0.6, 0.3, 0.9, 0.6)
-
-[node name="Label" type="Label" parent="Markers/RiftMarker"]
-offset_left = -60.0
-offset_top = -124.0
-offset_right = 60.0
-offset_bottom = -100.0
-text = "Rift (coming soon)"
-horizontal_alignment = 1
 
 [node name="TrainingDummy" parent="." instance=ExtResource("3_dummy")]
 position = Vector2(150, 76)
