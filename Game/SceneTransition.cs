@@ -1,24 +1,32 @@
 using System.Threading.Tasks;
 using Godot;
 using Shift.Core;
+using Shift.Core.World;
 
 /// <summary>
-/// Always-loaded node (autoload) that moves the player between the hub and rift levels.
+/// Always-loaded node (autoload) that moves the player between overworld areas and rift levels.
 /// It fades the screen to black, swaps the scene, then fades back in. Which rift to load and
-/// where to put the player afterwards come from <see cref="RiftTravel"/> in Shift.Core.
+/// where to put the player afterwards come from <see cref="RiftTravel"/> in Shift.Core; which gate
+/// they come out of after walking between areas comes from <see cref="AreaTravel"/>.
+/// It also runs the hub teleport and sends the player home when they die anywhere outside the hub.
 /// Skills and inventory are not touched here; they live in <see cref="GameState"/> and carry over.
 /// </summary>
 /// <remarks>
 /// To add a new rift:
-/// 1. Create its scene, for example <c>res://LavaRift.tscn</c>, with a <c>RiftExit</c> in it.
+/// 1. Create its scene, for example by inheriting <c>res://RiftLevel.tscn</c> like <c>res://World/LavaRift.tscn</c>.
 /// 2. Register it in <see cref="RegisterRifts"/>:
-///    <c>Travel.Register(new RiftDefinition("lava_rift", "res://LavaRift.tscn"));</c>
-/// 3. Place a <c>Rift</c> in the hub and set its Rift Id to "lava_rift".
+///    <c>Travel.Register(new RiftDefinition("lava_rift", "res://World/LavaRift.tscn"));</c>
+/// 3. Put an <c>R</c> in an area map with <c>rift: lava_rift</c> in its header, or place a <c>Rift</c> in the hub.
 /// </remarks>
 public partial class SceneTransition : Node
 {
     /// <summary>The ID of the placeholder rift level.</summary>
     public const string TestRiftId = "test_rift";
+
+    /// <summary>The rifts out in the world, one per biome, each harder than the last.</summary>
+    public const string ForestRiftId = "forest_rift";
+    public const string CaveRiftId = "cave_rift";
+    public const string LavaRiftId = "lava_rift";
 
     /// <summary>How long each half of the fade (to black, then back) takes, in seconds.</summary>
     private const float FadeSeconds = 0.35f;
@@ -30,6 +38,9 @@ public partial class SceneTransition : Node
 
     /// <summary>The list of rifts, which one the player is in, and where they go back to.</summary>
     public RiftTravel Travel { get; } = new();
+
+    /// <summary>Which gate the player comes out of after walking into another area.</summary>
+    public AreaTravel Areas { get; } = new();
 
     /// <summary>True while a fade and scene swap is running. New requests are ignored until it ends.</summary>
     public bool IsTransitioning { get; private set; }
@@ -58,11 +69,14 @@ public partial class SceneTransition : Node
     private void RegisterRifts()
     {
         Travel.Register(new RiftDefinition(TestRiftId, "res://RiftLevel.tscn"));
+        Travel.Register(new RiftDefinition(ForestRiftId, "res://World/ForestRift.tscn"));
+        Travel.Register(new RiftDefinition(CaveRiftId, "res://World/CaveRift.tscn"));
+        Travel.Register(new RiftDefinition(LavaRiftId, "res://World/LavaRift.tscn"));
     }
 
     /// <summary>
     /// Fades out, loads the rift with this ID, and fades in. <paramref name="returnPosition"/> is
-    /// where the player will stand in the hub when they use the rift exit.
+    /// where the player will stand, in the area they entered from, when they use the rift exit.
     /// </summary>
     public async void EnterRift(string riftId, Vector2 returnPosition)
     {
@@ -74,7 +88,8 @@ public partial class SceneTransition : Node
         RiftDefinition rift;
         try
         {
-            rift = Travel.Enter(riftId, new ReturnPoint(AreaLoader.HubId, returnPosition.X, returnPosition.Y));
+            string fromArea = AreaManager.Instance.CurrentAreaId;
+            rift = Travel.Enter(riftId, new ReturnPoint(fromArea, returnPosition.X, returnPosition.Y));
         }
         catch (System.Exception e)
         {
@@ -111,24 +126,75 @@ public partial class SceneTransition : Node
     }
 
     /// <summary>
-    /// Called when the player dies in a rift. Takes the death penalty, then fades out and sends the
-    /// player back to the hub. The hub builds a new Player, so they arrive with full health.
+    /// Fades out and loads <paramref name="areaId"/>, where the player comes out of gate <paramref name="gateName"/>.
+    /// Used when the player walks into an <see cref="AreaGate"/>.
     /// </summary>
-    public async void DieInRift()
+    public async void TravelThroughGate(string areaId, string gateName)
     {
-        if (IsTransitioning || !Travel.IsInRift)
+        if (IsTransitioning || Travel.IsInRift || !AreaManager.Instance.Loader.Contains(areaId))
+        {
+            return;
+        }
+
+        GameState.Instance.HubTeleport.Cancel();
+        Areas.SetArrival(areaId, gateName);
+        await RunTransition(() =>
+        {
+            AreaManager.Instance.GoTo(areaId);
+            return Error.Ok;
+        });
+    }
+
+    /// <summary>
+    /// Sends the player home to the hub spawn. Called when a hub teleport channel finishes.
+    /// Does nothing in a rift, during another transition, or in the hub.
+    /// </summary>
+    public async void TeleportToHub()
+    {
+        if (IsTransitioning || Travel.IsInRift || AreaManager.Instance.IsInHub)
+        {
+            return;
+        }
+
+        GD.Print("Teleported home to the hub.");
+        Areas.Clear();
+        await RunTransition(() =>
+        {
+            AreaManager.Instance.GoTo(AreaLoader.HubId);
+            return Error.Ok;
+        });
+    }
+
+    /// <summary>
+    /// Called when the player dies anywhere except the hub: in a rift or out in the overworld, the rule is the same.
+    /// Takes the death penalty, then fades out and sends the player to the hub. The hub builds a new Player, so
+    /// they arrive with full health.
+    /// </summary>
+    public async void Die()
+    {
+        if (IsTransitioning)
         {
             return;
         }
 
         GameState.Instance.ApplyDeathPenalty();
+        GameState.Instance.HubTeleport.Cancel();
+
+        // A death always ends in the hub, not beside the rift or at a gate.
+        if (Travel.IsInRift)
+        {
+            Travel.Exit();
+            Travel.ForgetPendingSpawn();
+        }
+
+        Areas.Clear();
+        AreaManager.Instance.Loader.ChangeArea(AreaLoader.HubId);
 
         // Save straight away, so quitting during the fade can't dodge the penalty.
-        ReturnPoint back = Travel.Exit();
         GameState.Instance.Save();
         await RunTransition(() =>
         {
-            AreaManager.Instance.GoTo(back.AreaId);
+            AreaManager.Instance.GoTo(AreaLoader.HubId);
             return Error.Ok;
         });
     }

@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://RiftLevel.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://World/Enemies/FireSlime.tscn" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://World/ObsidianNode.tscn" id="3_ore"]
+
+[node name="LavaRift" instance=ExtResource("1_base")]
+EnemyScene = ExtResource("2_enemy")
+OreScene = ExtResource("3_ore")
+EnemyFillChance = 0.8
+ResourceFillChance = 0.5
+
+[node name="Color" parent="Background" index="0"]
+color = Color(0.18, 0.03, 0.02, 1)
+
+[node name="Rooms" parent="." index="1"]
+modulate = Color(1, 0.55, 0.45, 1)

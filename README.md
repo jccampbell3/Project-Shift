@@ -2,7 +2,7 @@
 
 A 2D side-scrolling roguelike built with Godot 4 (.NET) and C#.
 
-Explore an open overworld, gather resources, and level up your skills. Then step through rifts that shift you into procedurally generated levels full of enemies, loot, and a mini-boss. Escape with your haul, or die and lose everything you carry and everything in the bank, except the few items in your keep slots.
+Explore a large, interconnected overworld of forests, caves and the Lava Deep, gather resources, and level up your skills. Then step through rifts that shift you into procedurally generated levels full of enemies, loot, and a mini-boss. Escape with your haul, or die and lose everything you carry and everything in the bank, except the few items in your keep slots. Only the hub is safe.
 
 ## Requirements
 
@@ -37,10 +37,19 @@ dotnet test
 | Key | Action |
 |---|---|
 | A / D | Move left / right |
-| Space | Jump |
+| W / S | Climb up / down vines and ladders |
+| Space | Jump (also lets go of a wall) |
+| Shift | Dash toward the keys you hold (A/D/W/S, diagonals too) |
+| H | Teleport home to the hub (1.5 s channel, 5 min cooldown, not in rifts) |
 | Left mouse click | Attack (aims at the mouse) |
 | E | Interact (mine ore, open or close the bank, enter or leave a rift) |
 | Esc | Close the bank |
+
+## The World
+
+The hub sits in the middle. Walk out of its west side into **Whisperwood** and the **Canopy Heights** (forest), or its east side into the **Echo Caves** and the **Crystal Hollows** (caves). Below them lie the **Scorched Crossing** and the **Magma Heart** (Lava Deep). The areas loop into each other through tunnels, sinkholes, vents and a long chimney, and each biome has its own rift.
+
+Each area is a text map in `Shift.Core/World/Maps/`, one character per 32 px cell (`#` ground, `=` platform, `H` climbable wall, `L` lava, letters for resources, enemies and rifts, digits for gates). The unit tests check that every gate links both ways and that everything in every area can be reached from every way in, so a map edit can't trap the player.
 
 ## Changelog
 
@@ -73,3 +82,4 @@ dotnet test
 - Added a HUD: a health bar and a level and XP bar for each skill at the top left, the keep slots at the top right and the inventory slots along the bottom; it shows in the hub and in rifts, updates the moment you take damage, heal, gain XP or move items (it listens to game events instead of checking every frame), follows your new health after a death, and hides while the bank or shop is open.
 - Added armor, tool and bag upgrades to the hub shop: armor (Padded Vest, Copper Mail, Rift Plate) raises max health by 25, 50 or 100; tools (Sturdy, Copper, Rift) make Mining and Foraging 20%, 40% or 75% faster on top of the skill level bonus; bags (Satchel, Backpack, Rift Pack) take the inventory from 20 to 25, 30 or 40 slots. Tier 1 of each costs only coins and hub resources. Like the weapon, these upgrades are saved and kept on death. The shop window now shows the four tracks in two columns along with your max health, gather speed and slot count.
 - Replaced the placeholder boxes with pixel art from the free CC0 pack Super Grotto Escape by ansimuz (see `CREDITS.md`; the pack comparison is in `docs/art-research.md`). Changes: an animated player (idle, run, jump, hurt); a slime enemy, a Mini Demon mini-boss and a skeleton training dummy; tiled blue ruins for the ground, walls and platforms in the hub and rifts; a copper ore rock, plants, palm trees, a crate bank, a terminal shop, a ruins shrine rift and a force-field exit. Sprites are drawn at 2x with nearest filtering so they stay crisp, and every hitbox is unchanged, so gameplay is the same.
+- Added the expanded open world (Epic #28): a Shift dash that teleports toward the held A/D/W/S keys (160 px, 0.8 s cooldown, one air dash, stops at walls); climbable vines and ladders (W/S, jump to let go, a hop at the top); an H hub teleport (1.5 s channel cancelled by damage, 5 min saved cooldown, not in rifts); six large, interconnected areas in three biomes (Whisperwood and the Canopy Heights, the Echo Caves and the Crystal Hollows, the Scorched Crossing and the Magma Heart) built from text maps by one `OverworldArea` scene, with 9 two-way links, lava, biome enemies (thorn and cave slimes, fire slimes, shade and lava imps), new resources (iron ore, obsidian, glowcaps, ember blooms) and a forest, cave and lava rift; dying anywhere outside the hub now takes the rift death penalty, and the hub's two slimes were removed so the hub is safe; the save remembers the area you were in and the teleport cooldown (save version 2, version 1 still loads); area name banner, ability cooldowns and messages on the HUD; Core `Dash`, `Climbing`, `HubTeleport`, `AreaMap`, `AreaNavigator` (reachability check) and `WorldAtlas`, and unit tests that walk every area.

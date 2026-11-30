@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://Enemy.tscn" id="1_base"]
+
+[node name="FireSlime" instance=ExtResource("1_base")]
+MaxHealth = 65
+ContactDamage = 20
+PatrolSpeed = 80.0
+KillXp = 40
+
+[node name="Visual" parent="." index="1"]
+modulate = Color(1.6, 0.6, 0.3, 1)

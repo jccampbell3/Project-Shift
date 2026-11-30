@@ -2,10 +2,11 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The hub overworld. Places the player at the spawn point when the hub loads (or beside the rift
-/// they just came out of), sends them back there if they ever fall into the kill zone below the map, and opens the bank
-/// screen when the player uses a bank chest and the shop screen when they use the shop stall.
-/// The game auto-saves every time the hub loads.
+/// The hub overworld, the safe centre of the world. Places the player at the spawn point when the hub loads (or beside
+/// the rift they just came out of, or at the gate they walked in through), sends them back there if they ever fall into
+/// the kill zone below the map, and opens the bank screen when the player uses a bank chest and the shop screen when
+/// they use the shop stall. Gates at each end lead west to Whisperwood and east to the Echo Caves.
+/// The hub has no enemies, so nothing can kill the player here. The game auto-saves every time the hub loads.
 /// </summary>
 public partial class Hub : Node2D
 {
@@ -50,6 +51,19 @@ public partial class Hub : Node2D
         {
             PlacePlayer(new Vector2(spot.X, spot.Y));
         }
+        else if (SceneTransition.Instance.Areas.TryTakeArrival(AreaLoader.HubId, out string gateName))
+        {
+            // Walking in from another area: stand just inside the gate used.
+            foreach (Node node in GetTree().GetNodesInGroup(AreaGate.GroupName))
+            {
+                if (node is AreaGate gate && gate.GateName == gateName)
+                {
+                    PlacePlayer(gate.ArrivalPosition);
+                }
+            }
+        }
+
+        _player.GetNodeOrNull<Hud>("HUD")?.ShowBanner("The Hub", "Safe ground");
     }
 
     /// <summary>Moves the player to the spawn point and stops all movement.</summary>
