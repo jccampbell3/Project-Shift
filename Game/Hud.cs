@@ -41,6 +41,7 @@ public partial class Hud : CanvasLayer
     private Tween? _bannerTween;
     private Tween? _toastTween;
     private Dash? _dash;
+    private RangedAttack? _ranged;
     private HubTeleport? _hubTeleport;
 
     private readonly Dictionary<string, (ProgressBar Bar, Label Label)> _skillRows = new();
@@ -89,14 +90,16 @@ public partial class Hud : CanvasLayer
         string home = _hubTeleport.IsChanneling
             ? $"Channelling {_hubTeleport.ChannelProgress:P0}"
             : HubTeleport.FormatCooldown(_hubTeleport.CooldownLeft);
-        _abilityLabel.Text = $"Dash [Shift]: {dash}   Hub teleport [H]: {home}";
+        string shot = _ranged == null ? "" : $"   Shot [Right click]: {(_ranged.IsReady ? "Ready" : $"{_ranged.CooldownLeft:0.0}s")}";
+        _abilityLabel.Text = $"Dash [Shift]: {dash}   Hub teleport [H]: {home}{shot}";
     }
 
-    /// <summary>Shows the dash and hub teleport cooldowns under the skills.</summary>
-    public void BindAbilities(Dash dash, HubTeleport hubTeleport)
+    /// <summary>Shows the dash, hub teleport and (when given) ranged shot cooldowns under the skills.</summary>
+    public void BindAbilities(Dash dash, HubTeleport hubTeleport, RangedAttack? ranged = null)
     {
         _dash = dash;
         _hubTeleport = hubTeleport;
+        _ranged = ranged;
         _Process(0);
     }
 

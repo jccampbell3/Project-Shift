@@ -16,6 +16,7 @@ public partial class ShopPanel : CanvasLayer
     private static readonly Dictionary<string, string> BonusLabels = new()
     {
         [WeaponTiers.TrackId] = "melee damage",
+        [RangedTiers.TrackId] = "ranged damage",
         [ArmorTiers.TrackId] = "max health",
         [ToolTiers.TrackId] = "% gather speed",
         [BagTiers.TrackId] = "inventory slots",
@@ -123,8 +124,8 @@ public partial class ShopPanel : CanvasLayer
         }
 
         _damage.Text =
-            $"Sword hit: {_player.MeleeDamage} damage (weapon bonus, then Combat level)    " +
-            $"Max health: {_player.Health.Health.MaxHealth}\n" +
+            $"Sword hit: {_player.MeleeDamage} damage    Shot hit: {_player.RangedDamage} damage (weapon bonus, then Combat level)\n" +
+            $"Max health: {_player.Health.Health.MaxHealth}    " +
             $"Gather speed: x{_player.ToolSpeed:0.##} (on top of skill level)    " +
             $"Inventory slots: {_inventory.SlotCount}";
 

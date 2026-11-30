@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://Player.cs" id="1_player"]
 [ext_resource type="Script" path="res://HealthComponent.cs" id="2_health"]
 [ext_resource type="PackedScene" path="res://HUD.tscn" id="3_hud"]
 [ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Player/player-frames.tres" id="4_frames"]
+[ext_resource type="PackedScene" path="res://Projectile.tscn" id="5_projectile"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(32, 48)
@@ -12,6 +13,7 @@ size = Vector2(32, 48)
 collision_layer = 2
 collision_mask = 1
 script = ExtResource("1_player")
+ProjectileScene = ExtResource("5_projectile")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
 position = Vector2(0, -14)
