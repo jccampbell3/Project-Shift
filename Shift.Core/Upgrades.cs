@@ -130,6 +130,17 @@ public sealed class UpgradeTrack
     /// <summary>Bonus of the current tier, 0 at level 0.</summary>
     public int CurrentBonus => CurrentTier?.Bonus ?? 0;
 
+    /// <summary>
+    /// Sets how many tiers are owned straight from a save, without firing <see cref="Changed"/>.
+    /// The level is clamped to 0..<see cref="MaxLevel"/>.
+    /// </summary>
+    /// <returns>True when the level was already in range.</returns>
+    internal bool Restore(int level)
+    {
+        Level = Math.Clamp(level, 0, MaxLevel);
+        return Level == level;
+    }
+
     /// <summary>Moves up one tier. Only the <see cref="Shop"/> calls this, after payment.</summary>
     internal void Advance()
     {

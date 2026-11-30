@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Godot;
 using Shift.Core;
@@ -8,6 +9,10 @@ using Shift.Core;
 /// Player node is rebuilt each time and reads its skills and inventory from here.
 /// Dying in a rift empties the inventory and the bank; only the keep slots survive.
 /// Upgrades bought in the shop are permanent and are never lost on death.
+/// Progress is loaded from the save file when the game starts (see <see cref="SaveSystem"/>);
+/// a missing or damaged save starts a new game. It auto-saves when the player arrives in the hub,
+/// after bank, keep slot and shop actions, after a death, and when the window is closed in the hub.
+/// Nothing is saved while the player is in a rift, so quitting mid-run loses what was carried there.
 /// </summary>
 public partial class GameState : Node
 {
@@ -43,21 +48,26 @@ public partial class GameState : Node
     /// <summary>The hub shop. More upgrade tracks (armor, tools, bags) can be added to it later.</summary>
     public Shop Shop { get; }
 
+    /// <summary>Every item the game knows, used to turn item ids in the save back into items.</summary>
+    public ItemCatalog Items { get; } = ItemCatalog.CreateDefault();
+
+    /// <summary>True when this session's progress came from a save file, false for a new game.</summary>
+    public bool LoadedFromSave { get; private set; }
+
+    /// <summary>How many times the game has been saved this session. Handy for checks and tests.</summary>
+    public int SaveCount { get; private set; }
+
+    private bool _savePending;
+
     /// <summary>
-    /// TESTING ONLY: coins put in the inventory when the game starts, so the shop can be tried
-    /// without farming first. Set to 0 before release.
+    /// TESTING ONLY: coins put in the inventory when a new game starts (not when a save loads), so the
+    /// shop can be tried without farming first. Set to 0 before release.
     /// </summary>
     public const int TestStartingCoins = 500;
 
     public GameState()
     {
         Shop = new Shop(Weapon);
-        if (TestStartingCoins > 0)
-        {
-            Inventory.Add(LootTables.Coin, TestStartingCoins);
-            GD.Print($"Test start: added {TestStartingCoins} coins to the inventory.");
-        }
-
         Weapon.Changed += () => GD.Print($"Bought {Weapon.CurrentName} (+{Weapon.CurrentBonus} melee damage).");
         Combat = CombatSkill.AddTo(Skills);
         Mining = MiningSkill.AddTo(Skills);
@@ -68,6 +78,115 @@ public partial class GameState : Node
     public override void _EnterTree()
     {
         Instance = this;
+    }
+
+    public override void _Ready()
+    {
+        // Autoloads are ready before the hub scene, so the player always sees the loaded progress.
+        LoadOrStartNew();
+
+        // Subscribe after loading so the load itself doesn't trigger a save.
+        Bank.Changed += RequestSave;
+        KeepSlots.Changed += RequestSave;
+        Weapon.Changed += RequestSave;
+    }
+
+    public override void _Notification(int what)
+    {
+        // Closing the window in the hub keeps anything gathered there since the last save.
+        if (what == NotificationWMCloseRequest && !IsInRift)
+        {
+            Save();
+        }
+    }
+
+    private static bool IsInRift => SceneTransition.Instance?.Travel.IsInRift ?? false;
+
+    /// <summary>
+    /// Asks for a save at the end of this frame. Several changes in one frame (for example a deposit that
+    /// changes both the inventory and the bank) become one save. Ignored while in a rift.
+    /// </summary>
+    public void RequestSave()
+    {
+        if (_savePending || IsInRift)
+        {
+            return;
+        }
+
+        _savePending = true;
+        CallDeferred(MethodName.FlushPendingSave);
+    }
+
+    private void FlushPendingSave()
+    {
+        _savePending = false;
+        if (!IsInRift)
+        {
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// Loads the save file into the game, or starts a new game when there is no save or it is damaged.
+    /// It never throws, so a bad save can't stop the game from starting.
+    /// </summary>
+    public void LoadOrStartNew()
+    {
+        SaveLoadResult result = SaveSystem.Read();
+        switch (result.Status)
+        {
+            case SaveLoadStatus.Loaded:
+                SaveApplyReport report = result.Data!.ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items);
+                foreach (string warning in report.Warnings)
+                {
+                    GD.PushWarning($"Save: {warning}");
+                }
+
+                LoadedFromSave = true;
+                GD.Print($"Loaded save from {SaveSystem.GlobalSavePath}.");
+                break;
+
+            case SaveLoadStatus.Corrupted:
+                GD.PushWarning($"The save couldn't be loaded ({result.Error}). Starting a new game; the bad file was kept as {SaveSystem.GlobalSavePath}.corrupted.");
+                StartNewGame();
+                break;
+
+            default:
+                GD.Print("No save found. Starting a new game.");
+                StartNewGame();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Writes the current progress to the save file.
+    /// </summary>
+    /// <returns>True when the save was written. A failed save is logged and the game carries on.</returns>
+    public bool Save()
+    {
+        try
+        {
+            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop);
+            SaveSystem.Write(SaveSerializer.ToJson(data));
+            SaveCount++;
+            GD.Print("Game saved.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"Couldn't save the game to {SaveSystem.GlobalSavePath}: {e.Message}");
+            return false;
+        }
+    }
+
+    private void StartNewGame()
+    {
+        LoadedFromSave = false;
+        if (TestStartingCoins > 0)
+        {
+            Inventory.Add(LootTables.Coin, TestStartingCoins);
+            GD.Print($"Test start: added {TestStartingCoins} coins to the inventory.");
+        }
     }
 
     /// <summary>

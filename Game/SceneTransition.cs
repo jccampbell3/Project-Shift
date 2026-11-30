@@ -123,7 +123,9 @@ public partial class SceneTransition : Node
 
         GameState.Instance.ApplyDeathPenalty();
 
+        // Save straight away, so quitting during the fade can't dodge the penalty.
         ReturnPoint back = Travel.Exit();
+        GameState.Instance.Save();
         await RunTransition(() =>
         {
             AreaManager.Instance.GoTo(back.AreaId);

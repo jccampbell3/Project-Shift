@@ -179,6 +179,26 @@ public sealed class Skill
     }
 
     /// <summary>
+    /// Sets the level, XP and cap straight from a save, without firing <see cref="LeveledUp"/>.
+    /// Out-of-range values are clamped: the cap to the default cap..max level, the level to 1..cap,
+    /// and the XP to 0..one less than the level needs (0 at the cap).
+    /// </summary>
+    /// <returns>True when every value was already in range.</returns>
+    internal bool Restore(int level, int xp, int levelCap)
+    {
+        int cap = Math.Clamp(levelCap, XpCurve.DefaultLevelCap, XpCurve.MaxLevel);
+        int clampedLevel = Math.Clamp(level, XpCurve.MinLevel, cap);
+        int maxXp = clampedLevel >= cap ? 0 : XpCurve.XpToNextLevel(clampedLevel) - 1;
+        int clampedXp = Math.Clamp(xp, 0, maxXp);
+
+        LevelCap = cap;
+        Level = clampedLevel;
+        Xp = clampedXp;
+
+        return cap == levelCap && clampedLevel == level && clampedXp == xp;
+    }
+
+    /// <summary>
     /// Raises the level cap, for example when the player picks up a cap-unlock item.
     /// The skill can then gain XP again; XP discarded at the old cap is not returned.
     /// </summary>

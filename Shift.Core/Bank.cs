@@ -115,6 +115,29 @@ public sealed class Bank
         return removed;
     }
 
+    /// <summary>
+    /// Adds stacks straight into the bank, for example when loading a save. Stacks of the same item are
+    /// merged, and a total that would pass <see cref="int.MaxValue"/> stops there.
+    /// </summary>
+    internal void Restore(IEnumerable<ItemStack> stacks)
+    {
+        foreach (var stack in stacks)
+        {
+            int index = IndexOf(stack.Item);
+            if (index < 0)
+            {
+                _entries.Add(stack);
+            }
+            else
+            {
+                long total = (long)_entries[index].Count + stack.Count;
+                _entries[index] = _entries[index] with { Count = (int)Math.Min(total, int.MaxValue) };
+            }
+        }
+
+        Changed?.Invoke();
+    }
+
     private void Store(Item item, int amount)
     {
         if (amount == 0)
