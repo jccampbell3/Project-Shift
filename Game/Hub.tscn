@@ -1,9 +1,10 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://TrainingDummy.tscn" id="3_dummy"]
 [ext_resource type="PackedScene" path="res://Enemy.tscn" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://OreNode.tscn" id="5_ore"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(3000, 64)
@@ -235,6 +236,14 @@ position = Vector2(400, 24)
 [node name="GroundEnemy" parent="Enemies" instance=ExtResource("4_enemy")]
 position = Vector2(-800, 84)
 StartDirection = -1
+
+[node name="ResourceNodes" type="Node2D" parent="."]
+
+[node name="OreNodeGround" parent="ResourceNodes" instance=ExtResource("5_ore")]
+position = Vector2(-150, 100)
+
+[node name="OreNodePlatform" parent="ResourceNodes" instance=ExtResource("5_ore")]
+position = Vector2(-1100, 40)
 
 [node name="KillZone" type="Area2D" parent="."]
 collision_layer = 0

@@ -1,0 +1,43 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ResourceNodeView.cs" id="1_view"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
+size = Vector2(96, 64)
+
+[node name="ResourceNode" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_view")
+
+[node name="InteractRange" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("RectangleShape2D_range")
+
+[node name="Visual" type="ColorRect" parent="."]
+offset_left = -20.0
+offset_top = -32.0
+offset_right = 20.0
+offset_bottom = 0.0
+mouse_filter = 2
+color = Color(0.6, 0.6, 0.6, 1)
+
+[node name="Prompt" type="Label" parent="."]
+visible = false
+offset_left = -60.0
+offset_top = -64.0
+offset_right = 60.0
+offset_bottom = -40.0
+text = "[E] Gather"
+horizontal_alignment = 1
+
+[node name="ProgressBar" type="ProgressBar" parent="."]
+visible = false
+offset_left = -24.0
+offset_top = -46.0
+offset_right = 24.0
+offset_bottom = -38.0
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
