@@ -24,9 +24,18 @@ public partial class HealthComponent : Node
     public override void _Ready() => Reset();
 
     /// <summary>Refills health by starting a fresh pool. Listeners on this component keep working.</summary>
-    public void Reset()
+    public void Reset() => Attach(new Health(MaxHealth));
+
+    /// <summary>
+    /// Uses an existing health pool instead of this component's own, for example one owned by a
+    /// Core class such as <see cref="BossEncounter"/>. Listeners on this component keep working.
+    /// </summary>
+    public void Attach(Health health)
     {
-        Health = new Health(MaxHealth);
+        ArgumentNullException.ThrowIfNull(health);
+
+        MaxHealth = health.MaxHealth;
+        Health = health;
         Health.Damaged += amount => Damaged?.Invoke(amount);
         Health.Died += () => Died?.Invoke();
     }

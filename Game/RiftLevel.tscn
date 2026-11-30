@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://RiftLevel.cs" id="1_level"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://Rooms/exit_flat.tscn" id="11_exit"]
 [ext_resource type="PackedScene" path="res://Rooms/boss_arena.tscn" id="12_boss"]
 [ext_resource type="PackedScene" path="res://RiftExit.tscn" id="13_exit"]
+[ext_resource type="PackedScene" path="res://MiniBoss.tscn" id="14_boss"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_killzone"]
 size = Vector2(4000, 200)
@@ -23,6 +24,7 @@ RoomScenes = [ExtResource("5_start"), ExtResource("6_mflat"), ExtResource("7_mup
 EnemyScene = ExtResource("3_enemy")
 OreScene = ExtResource("4_ore")
 ExitScene = ExtResource("13_exit")
+BossScene = ExtResource("14_boss")
 
 [node name="Background" type="CanvasLayer" parent="."]
 layer = -1

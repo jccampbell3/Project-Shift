@@ -12,6 +12,8 @@ using Shift.Core;
 /// The rooms come from <see cref="RoomScenes"/>; each one is a <see cref="RiftRoom"/> scene. Walls are
 /// added at both ends of the rift and a kill zone runs under all of it, which sends a falling player
 /// back to the start. Rift exits are placed in the exit rooms before and after the boss.
+/// The mini-boss appears in the boss room. The exit before it is always open, so the player can
+/// leave with their loot without a fight; the exit after it stays locked until the boss is defeated.
 /// </remarks>
 public partial class RiftLevel : Node2D
 {
@@ -22,6 +24,9 @@ public partial class RiftLevel : Node2D
     public const string CopperOreId = "copper_ore";
 
     private const float WallThickness = 64f;
+
+    // Extra space kept around the boss when checking its spawn spot, in pixels.
+    private const float BossSpawnMargin = 16f;
     private const float WallHeight = 1600f;
     private const float KillZoneY = 800f;
 
@@ -40,6 +45,9 @@ public partial class RiftLevel : Node2D
     /// <summary>The rift exit placed at each exit room's ExitPoint marker.</summary>
     [Export] public PackedScene? ExitScene { get; set; }
 
+    /// <summary>The mini-boss placed at the boss room's BossSpawn marker.</summary>
+    [Export] public PackedScene? BossScene { get; set; }
+
     /// <summary>When true a new random seed is picked each visit. Turn off to replay <see cref="Seed"/>.</summary>
     [Export] public bool RandomSeed { get; set; } = true;
 
@@ -57,6 +65,15 @@ public partial class RiftLevel : Node2D
 
     /// <summary>The room order that was generated.</summary>
     public RiftLayout? Layout { get; private set; }
+
+    /// <summary>The exit before the boss room. Always open.</summary>
+    public RiftExit? ExitBeforeBoss { get; private set; }
+
+    /// <summary>The exit after the boss room. Locked until <see cref="Boss"/> is defeated.</summary>
+    public RiftExit? ExitAfterBoss { get; private set; }
+
+    /// <summary>The rift's mini-boss, or null once it has been defeated (or if none was placed).</summary>
+    public MiniBoss? Boss { get; private set; }
 
     public override void _Ready()
     {
@@ -117,7 +134,83 @@ public partial class RiftLevel : Node2D
         _spawnPosition = rooms[0].PlayerSpawn?.GlobalPosition ?? new Vector2(150, RiftRoom.GroundY - 30);
         AddBounds(placements[0].X, placements[^1].Right);
         AddExits(rooms);
+        AddBoss(rooms);
         FillSpawns(seed, rooms);
+    }
+
+    /// <summary>
+    /// Puts the mini-boss at the boss room's BossSpawn marker and locks the exit after it.
+    /// Defeating the boss unlocks that exit. If the marker's spot would put the boss inside a wall
+    /// or under a platform, <see cref="SpawnClearance"/> moves it to the nearest clear spot in the room.
+    /// </summary>
+    private void AddBoss(IReadOnlyList<RiftRoom> rooms)
+    {
+        if (BossScene is null)
+        {
+            GD.PushWarning("RiftLevel has no BossScene, so the post-boss exit is left open.");
+            return;
+        }
+
+        RiftRoom bossRoom = rooms[Layout!.BossIndex];
+        if (bossRoom.BossSpawn is not Marker2D spawn)
+        {
+            GD.PushWarning($"Boss room '{bossRoom.RoomId}' has no BossSpawn marker, so the post-boss exit is left open.");
+            return;
+        }
+
+        MiniBoss boss = BossScene.Instantiate<MiniBoss>();
+        boss.Name = "MiniBoss";
+        boss.Position = FindClearBossSpot(boss, bossRoom, spawn.GlobalPosition, rooms);
+        boss.Target = _player;
+        boss.Defeated += OnBossDefeated;
+        GetNode<Node2D>("Spawns").AddChild(boss);
+        Boss = boss;
+
+        if (ExitAfterBoss != null)
+        {
+            ExitAfterBoss.Locked = true;
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="preferred"/> if the boss's body (plus a margin, with extra headroom)
+    /// overlaps nothing solid, otherwise the nearest clear spot inside the boss room.
+    /// </summary>
+    private static Vector2 FindClearBossSpot(MiniBoss boss, RiftRoom bossRoom, Vector2 preferred, IReadOnlyList<RiftRoom> rooms)
+    {
+        Vector2 size = ((RectangleShape2D)boss.GetNode<CollisionShape2D>("Shape").Shape).Size;
+        var blockers = new List<Box>();
+        foreach (RiftRoom room in rooms)
+        {
+            blockers.AddRange(room.SolidBoxes());
+        }
+
+        // Grow the box by the margin on the sides and top, but keep its bottom on the floor.
+        float width = size.X + (2 * BossSpawnMargin);
+        float height = size.Y + BossSpawnMargin;
+        float centreY = preferred.Y - (BossSpawnMargin / 2);
+        float roomLeft = bossRoom.GlobalPosition.X;
+        float minX = roomLeft + (width / 2);
+        float maxX = roomLeft + bossRoom.Width - (width / 2);
+
+        if (!SpawnClearance.TryFindClearX(preferred.X, centreY, width, height, minX, maxX, blockers, step: 8f, out float x))
+        {
+            GD.PushWarning($"No clear spot for the boss in '{bossRoom.RoomId}'. Using the marker as is.");
+            return preferred;
+        }
+
+        if (!Mathf.IsEqualApprox(x, preferred.X))
+        {
+            GD.Print($"Boss spawn moved from x {preferred.X:0} to x {x:0} so it isn't stuck.");
+        }
+
+        return new Vector2(x, preferred.Y);
+    }
+
+    private void OnBossDefeated(MiniBoss boss)
+    {
+        Boss = null;
+        ExitAfterBoss?.Unlock();
     }
 
     private void FillSpawns(int seed, IReadOnlyList<RiftRoom> rooms)
@@ -198,10 +291,20 @@ public partial class RiftLevel : Node2D
                 continue;
             }
 
-            Node2D exit = ExitScene.Instantiate<Node2D>();
-            exit.Name = i < bossIndex ? "ExitBeforeBoss" : "ExitAfterBoss";
+            RiftExit exit = ExitScene.Instantiate<RiftExit>();
+            bool beforeBoss = i < bossIndex;
+            exit.Name = beforeBoss ? "ExitBeforeBoss" : "ExitAfterBoss";
             exit.Position = point.GlobalPosition;
             exitsParent.AddChild(exit);
+
+            if (beforeBoss)
+            {
+                ExitBeforeBoss = exit;
+            }
+            else
+            {
+                ExitAfterBoss = exit;
+            }
         }
     }
 

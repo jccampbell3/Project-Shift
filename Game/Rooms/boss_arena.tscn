@@ -29,7 +29,7 @@ offset_left = 16.0
 offset_top = -560.0
 offset_right = 416.0
 offset_bottom = -536.0
-text = "Boss (placeholder)"
+text = "Boss Arena"
 
 [node name="World" type="Node2D" parent="."]
 
@@ -52,6 +52,7 @@ position = Vector2(600, 32)
 
 [node name="Shape" type="CollisionShape2D" parent="World/Platform1"]
 shape = SubResource("RectangleShape2D_200x24")
+one_way_collision = true
 
 [node name="Visual" type="ColorRect" parent="World/Platform1"]
 offset_left = -100
@@ -66,6 +67,7 @@ position = Vector2(1200, 32)
 
 [node name="Shape" type="CollisionShape2D" parent="World/Platform2"]
 shape = SubResource("RectangleShape2D_200x24")
+one_way_collision = true
 
 [node name="Visual" type="ColorRect" parent="World/Platform2"]
 offset_left = -100
@@ -77,13 +79,7 @@ color = Color(0.65, 0.4, 0.45, 1.0)
 
 [node name="EnemySpawns" type="Node2D" parent="."]
 
-[node name="Enemy1" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(400, 84)
-
-[node name="Enemy2" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(900, 84)
-
-[node name="Enemy3" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(1400, 84)
+[node name="BossSpawn" type="Marker2D" parent="."]
+position = Vector2(1500, 68)
 
 [node name="ResourceSpawns" type="Node2D" parent="."]

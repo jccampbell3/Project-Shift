@@ -53,6 +53,33 @@ public partial class RiftRoom : Node2D
     /// <summary>Where the rift exit goes. Only exit rooms have one.</summary>
     public Marker2D? ExitPoint => GetNodeOrNull<Marker2D>("ExitPoint");
 
+    /// <summary>Where the mini-boss appears. Only boss rooms have one.</summary>
+    public Marker2D? BossSpawn => GetNodeOrNull<Marker2D>("BossSpawn");
+
+    /// <summary>
+    /// The world-space rectangles of every solid rectangle shape in the room (floors, walls and
+    /// platforms, including one-way ones). Used to check a spawn spot is clear. The room must be
+    /// in the scene tree. Rotation is ignored, since room pieces are never rotated.
+    /// </summary>
+    public List<Box> SolidBoxes()
+    {
+        var boxes = new List<Box>();
+        foreach (Node node in FindChildren("*", nameof(StaticBody2D), recursive: true, owned: false))
+        {
+            foreach (Node child in node.GetChildren())
+            {
+                if (child is CollisionShape2D { Disabled: false, Shape: RectangleShape2D rect } shape)
+                {
+                    Vector2 size = rect.Size * shape.GlobalScale.Abs();
+                    Vector2 centre = shape.GlobalPosition;
+                    boxes.Add(Box.Centered(centre.X, centre.Y, size.X, size.Y));
+                }
+            }
+        }
+
+        return boxes;
+    }
+
     private List<Marker2D> MarkersIn(string parentName)
     {
         var markers = new List<Marker2D>();

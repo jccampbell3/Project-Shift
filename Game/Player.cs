@@ -327,6 +327,11 @@ public partial class Player : CharacterBody2D
             {
                 AwardCombatXp(enemy, killed: health.Health.IsDead);
             }
+            else if (body is MiniBoss)
+            {
+                // Hit XP only. The boss gives its big kill bonus itself, with the loot roll.
+                Combat.AwardHit();
+            }
         }
     }
 
