@@ -10,4 +10,5 @@ ActionVerb = "Mine"
 BaseGatherTime = 3.0
 RespawnTime = 10.0
 XpReward = 5
-ReadyColor = Color(0.72, 0.45, 0.25, 1)
+ReadyColor = Color(1.4, 0.85, 0.5, 1)
+DepletedColor = Color(0.35, 0.35, 0.4, 1)

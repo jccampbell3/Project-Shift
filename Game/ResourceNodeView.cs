@@ -33,7 +33,7 @@ public partial class ResourceNodeView : Area2D
     [Export] public Color ReadyColor { get; set; } = new(0.6f, 0.6f, 0.6f);
     [Export] public Color DepletedColor { get; set; } = new(0.25f, 0.25f, 0.28f);
 
-    private ColorRect _visual = null!;
+    private CanvasItem _visual = null!;
     private Label _prompt = null!;
     private ProgressBar _progressBar = null!;
     private Skill? _gatheringSkill;
@@ -49,7 +49,7 @@ public partial class ResourceNodeView : Area2D
 
     public override void _Ready()
     {
-        _visual = GetNode<ColorRect>("Visual");
+        _visual = GetNode<CanvasItem>("Visual");
         _prompt = GetNode<Label>("Prompt");
         _progressBar = GetNode<ProgressBar>("ProgressBar");
 
@@ -121,7 +121,7 @@ public partial class ResourceNodeView : Area2D
     {
         ResourceNodeState state = Node.State;
 
-        _visual.Color = state == ResourceNodeState.Depleted ? DepletedColor : ReadyColor;
+        VisualTint.Set(_visual, state == ResourceNodeState.Depleted ? DepletedColor : ReadyColor);
 
         _progressBar.Visible = state == ResourceNodeState.Gathering;
         _progressBar.Value = Node.Progress;

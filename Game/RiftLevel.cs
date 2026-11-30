@@ -323,18 +323,24 @@ public partial class RiftLevel : Node2D
         };
     }
 
+    // The same ruins block the room floors use, so the end walls match the rooms.
+    private static readonly Texture2D WallTexture = GD.Load<Texture2D>("res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png");
+
     private static void AddWall(Node2D parent, string name, float x)
     {
         var wall = new StaticBody2D { Name = name, Position = new Vector2(x, RiftRoom.GroundY - (WallHeight / 2) + 64) };
         wall.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(WallThickness, WallHeight) } });
-        wall.AddChild(new ColorRect
+        wall.AddChild(new TextureRect
         {
             OffsetLeft = -WallThickness / 2,
             OffsetTop = -WallHeight / 2,
             OffsetRight = WallThickness / 2,
             OffsetBottom = WallHeight / 2,
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Color = new Color(0.3f, 0.15f, 0.4f),
+            Texture = WallTexture,
+            TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Tile,
         });
         parent.AddChild(wall);
     }
