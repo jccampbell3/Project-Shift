@@ -4,7 +4,7 @@ using Shift.Core;
 /// <summary>
 /// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, and gathering.
 /// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
-/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/> and <see cref="MiningSkill"/> in Shift.Core.
+/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/>, <see cref="MiningSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
 /// </summary>
 public partial class Player : CharacterBody2D
 {
@@ -45,6 +45,9 @@ public partial class Player : CharacterBody2D
     /// <summary>The Mining skill. It earns XP from ore nodes and makes mining faster.</summary>
     public MiningSkill Mining { get; }
 
+    /// <summary>The Agility skill. It earns XP from moving and jumping and makes the player run faster.</summary>
+    public AgilitySkill Agility { get; }
+
     /// <summary>What the player is carrying. Gathered resources go here.</summary>
     public Inventory Inventory { get; } = new();
 
@@ -52,11 +55,15 @@ public partial class Player : CharacterBody2D
     {
         Combat = CombatSkill.AddTo(Skills);
         Mining = MiningSkill.AddTo(Skills);
+        Agility = AgilitySkill.AddTo(Skills);
         Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
     }
 
     /// <summary>The damage one sword hit deals right now: the base melee damage scaled by Combat level.</summary>
     public int MeleeDamage => Combat.ScaleMelee(Melee.Stats).Damage;
+
+    /// <summary>How fast the player runs right now: the base run speed scaled by Agility level, up to its cap.</summary>
+    public float RunSpeed => Agility.ScaleMovement(Stats).RunSpeed;
 
     public override void _Ready()
     {
@@ -84,14 +91,19 @@ public partial class Player : CharacterBody2D
         if (Input.IsActionJustPressed("jump") && IsOnFloor())
         {
             velocity.Y = -Stats.JumpForce;
+            Agility.AwardJump();
         }
 
-        // Run: -1 (left), 0 (none or both), or +1 (right).
+        // Run: -1 (left), 0 (none or both), or +1 (right). Agility makes the run faster.
         float direction = Input.GetAxis("move_left", "move_right");
-        velocity.X = direction * Stats.RunSpeed;
+        velocity.X = direction * RunSpeed;
 
         Velocity = velocity;
+        float startX = GlobalPosition.X;
         MoveAndSlide();
+
+        // Agility XP counts the distance actually moved, so running into a wall earns nothing.
+        Agility.AddDistance(Mathf.Abs(GlobalPosition.X - startX));
 
         UpdateMelee((float)delta);
         UpdateInvulnerability((float)delta);
