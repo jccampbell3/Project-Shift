@@ -9,7 +9,7 @@ using Shift.Core;
 /// Player node is rebuilt each time and reads its skills and inventory from here.
 /// Dying anywhere outside the hub (in a rift or out in the world) empties the inventory and the bank;
 /// only the keep slots survive.
-/// Upgrades bought in the shop are permanent and are never lost on death.
+/// Upgrades bought in the shop and power-ups from special rifts are permanent and are never lost on death.
 /// Progress is loaded from the save file when the game starts (see <see cref="SaveSystem"/>);
 /// a missing or damaged save starts a new game. It auto-saves when the player arrives in the hub or any
 /// overworld area, after bank, keep slot and shop actions, after a death, and when the window is closed
@@ -59,6 +59,12 @@ public partial class GameState : Node
     /// <summary>The bag upgrade track. Its current tier adds inventory slots. Not lost on death.</summary>
     public UpgradeTrack Bag { get; } = BagTiers.CreateTrack();
 
+    /// <summary>
+    /// Permanent power-ups claimed at special rift shrines (max health, move speed, melee damage).
+    /// Never lost on death. A claim is saved when the player leaves the rift or dies in it.
+    /// </summary>
+    public PowerUps PowerUps { get; } = new();
+
     /// <summary>The hub shop. It sells the weapon, armor, tool and bag tracks.</summary>
     public Shop Shop { get; }
 
@@ -98,6 +104,8 @@ public partial class GameState : Node
         Foraging = ForagingSkill.AddTo(Skills);
         Agility = AgilitySkill.AddTo(Skills);
         Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
+        PowerUps.Changed += () => GD.Print(
+            $"Power-ups: +{PowerUps.BonusMaxHealth} max health, x{PowerUps.SpeedMultiplier:0.00} move speed, +{PowerUps.BonusDamage} melee damage.");
         HubTeleport.Completed += () => SceneTransition.Instance.TeleportToHub();
     }
 
@@ -118,6 +126,7 @@ public partial class GameState : Node
         Armor.Changed += RequestSave;
         Tools.Changed += RequestSave;
         Bag.Changed += RequestSave;
+        PowerUps.Changed += RequestSave;
     }
 
     public override void _Process(double delta)
@@ -180,7 +189,7 @@ public partial class GameState : Node
         switch (result.Status)
         {
             case SaveLoadStatus.Loaded:
-                SaveApplyReport report = result.Data!.ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items);
+                SaveApplyReport report = result.Data!.ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps);
                 foreach (string warning in report.Warnings)
                 {
                     GD.PushWarning($"Save: {warning}");
@@ -215,7 +224,7 @@ public partial class GameState : Node
         try
         {
             string? area = AreaManager.Instance?.CurrentAreaId;
-            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft);
+            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft, PowerUps);
             SaveSystem.Write(SaveSerializer.ToJson(data));
             SaveCount++;
             GD.Print("Game saved.");

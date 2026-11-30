@@ -1,0 +1,59 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Rooms/RiftRoom.cs" id="1_room"]
+[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png" id="90_ruins"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1200x64"]
+size = Vector2(1200, 64)
+
+[node name="SpecialStart" type="Node2D"]
+script = ExtResource("1_room")
+RoomId = "special_start"
+EntryHeight = 0
+ExitHeight = 0
+Width = 1200
+Tags = PackedStringArray("start")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -1
+offset_top = -600.0
+offset_right = 1200.0
+offset_bottom = 164.0
+mouse_filter = 2
+color = Color(0.6, 0.48, 0.15, 0.25)
+
+[node name="RoomLabel" type="Label" parent="."]
+offset_left = 16.0
+offset_top = -560.0
+offset_right = 416.0
+offset_bottom = -536.0
+text = "special_start"
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Floor1" type="StaticBody2D" parent="World"]
+position = Vector2(600, 132)
+
+[node name="Shape" type="CollisionShape2D" parent="World/Floor1"]
+shape = SubResource("RectangleShape2D_1200x64")
+
+[node name="Visual" type="TextureRect" parent="World/Floor1"]
+offset_left = -600
+offset_top = -32
+offset_right = 600
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("90_ruins")
+texture_repeat = 2
+expand_mode = 1
+stretch_mode = 1
+
+[node name="EnemySpawns" type="Node2D" parent="."]
+
+[node name="ResourceSpawns" type="Node2D" parent="."]
+
+[node name="Resource1" type="Marker2D" parent="ResourceSpawns"]
+position = Vector2(800, 100)
+
+[node name="PlayerSpawn" type="Marker2D" parent="."]
+position = Vector2(150, 70)

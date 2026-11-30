@@ -38,6 +38,15 @@ public sealed class UpgradeSave
     public int Level { get; set; }
 }
 
+/// <summary>How many power-ups of one kind the player has earned from special rifts.</summary>
+public sealed class PowerUpSave
+{
+    /// <summary>The kind's name, such as "Health".</summary>
+    public string? Kind { get; set; }
+
+    public int Count { get; set; }
+}
+
 /// <summary>What <see cref="SaveData.ApplyTo"/> did. Warnings list anything in the save it skipped or fixed.</summary>
 public sealed record SaveApplyReport(IReadOnlyList<string> Warnings);
 
@@ -50,8 +59,11 @@ public sealed record SaveApplyReport(IReadOnlyList<string> Warnings);
 public sealed class SaveData
 {
     /// <summary>The save format version this code writes. Bump it when the format changes.</summary>
-    /// <remarks>Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 1 saves still load.</remarks>
-    public const int CurrentVersion = 2;
+    /// <remarks>
+    /// Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 3 added
+    /// <see cref="PowerUps"/>. Older saves still load.
+    /// </remarks>
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -74,13 +86,17 @@ public sealed class SaveData
     /// <summary>Seconds left on the hub teleport's cooldown.</summary>
     public float HubTeleportCooldown { get; set; }
 
+    /// <summary>Permanent power-ups from special rifts. Empty in saves older than version 3.</summary>
+    public List<PowerUpSave?> PowerUps { get; set; } = new();
+
     /// <summary>
     /// Copies the current game state into a new save. <paramref name="currentArea"/> is the overworld area the player
-    /// is in and <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport.
+    /// is in, <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport and
+    /// <paramref name="powerUps"/> the power-ups earned from special rifts.
     /// </summary>
     public static SaveData Capture(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop,
-        string? currentArea = null, float hubTeleportCooldown = 0f)
+        string? currentArea = null, float hubTeleportCooldown = 0f, PowerUps? powerUps = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -104,6 +120,11 @@ public sealed class SaveData
                 .ToList(),
             CurrentArea = currentArea,
             HubTeleportCooldown = hubTeleportCooldown,
+            PowerUps = powerUps is null
+                ? new()
+                : Shift.Core.PowerUps.AllKinds
+                    .Select(k => (PowerUpSave?)new PowerUpSave { Kind = Shift.Core.PowerUps.NameOf(k), Count = powerUps.Count(k) })
+                    .ToList(),
         };
     }
 
@@ -111,10 +132,12 @@ public sealed class SaveData
     /// Replaces the game state with this save. The inventory, bank and keep slots are emptied first.
     /// Anything in the save that doesn't fit the game (an unknown item, skill or upgrade, a bad slot or
     /// an out-of-range number) is skipped or clamped and listed in the report, so a damaged save never
-    /// throws. Skills and upgrades the save doesn't mention keep their current values.
+    /// throws. Skills and upgrades the save doesn't mention keep their current values. When
+    /// <paramref name="powerUps"/> is given, its counts are reset and then read from the save.
     /// </summary>
     public SaveApplyReport ApplyTo(
-        SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog)
+        SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog,
+        PowerUps? powerUps = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -127,6 +150,10 @@ public sealed class SaveData
 
         ApplySkills(skills, warnings);
         ApplyUpgrades(shop, warnings);
+        if (powerUps is not null)
+        {
+            ApplyPowerUps(powerUps, warnings);
+        }
 
         inventory.Clear();
         if (InventorySlotCount > inventory.SlotCount)
@@ -174,6 +201,25 @@ public sealed class SaveData
             if (!track.Restore(save.Level))
             {
                 warnings.Add($"Fixed out-of-range level for upgrade '{track.Id}'.");
+            }
+        }
+    }
+
+    private void ApplyPowerUps(PowerUps powerUps, List<string> warnings)
+    {
+        powerUps.Reset();
+        var seen = new HashSet<PowerUpKind>();
+        foreach (var save in PowerUps ?? new())
+        {
+            if (!Shift.Core.PowerUps.TryParse(save?.Kind, out PowerUpKind kind) || !seen.Add(kind))
+            {
+                warnings.Add($"Skipped unknown or repeated power-up '{save?.Kind}'.");
+                continue;
+            }
+
+            if (!powerUps.Restore(kind, save!.Count))
+            {
+                warnings.Add($"Fixed out-of-range count for power-up '{kind}'.");
             }
         }
     }

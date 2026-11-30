@@ -14,6 +14,8 @@ using Shift.Core;
 /// back to the start. Rift exits are placed in the exit rooms before and after the boss.
 /// The mini-boss appears in the boss room. The exit before it is always open, so the player can
 /// leave with their loot without a fight; the exit after it stays locked until the boss is defeated.
+/// A special rift turns <see cref="IncludeBoss"/> off: it has no boss, one exit, and a reward shrine
+/// at its last room's RewardPoint. That exit stays locked until the player claims a power-up.
 /// </remarks>
 public partial class RiftLevel : Node2D
 {
@@ -48,6 +50,18 @@ public partial class RiftLevel : Node2D
     /// <summary>The mini-boss placed at the boss room's BossSpawn marker.</summary>
     [Export] public PackedScene? BossScene { get; set; }
 
+    /// <summary>The reward shrine placed at the last room's RewardPoint marker, if any (special rifts).</summary>
+    [Export] public PackedScene? RewardScene { get; set; }
+
+    /// <summary>False for a special rift: no boss room, and a single exit at the end.</summary>
+    [Export] public bool IncludeBoss { get; set; } = true;
+
+    /// <summary>The fewest middle rooms this rift can have.</summary>
+    [Export] public int MinMiddleRooms { get; set; } = RiftGenerator.DefaultMinMiddleRooms;
+
+    /// <summary>The most middle rooms this rift can have.</summary>
+    [Export] public int MaxMiddleRooms { get; set; } = RiftGenerator.DefaultMaxMiddleRooms;
+
     /// <summary>When true a new random seed is picked each visit. Turn off to replay <see cref="Seed"/>.</summary>
     [Export] public bool RandomSeed { get; set; } = true;
 
@@ -75,9 +89,19 @@ public partial class RiftLevel : Node2D
     /// <summary>The rift's mini-boss, or null once it has been defeated (or if none was placed).</summary>
     public MiniBoss? Boss { get; private set; }
 
+    /// <summary>The exit in the last room: the post-boss exit, or a special rift's only exit.</summary>
+    public RiftExit? FinalExit { get; private set; }
+
+    /// <summary>A special rift's reward shrine, or null in a normal rift.</summary>
+    public RewardShrine? RewardShrine { get; private set; }
+
+    /// <summary>The power-ups the reward shrine adds to. Set this before the level is added to the tree.</summary>
+    public PowerUps? PowerUps { get; set; }
+
     public override void _Ready()
     {
         _player = GetNode<Player>("Player");
+        PowerUps ??= GameState.Instance?.PowerUps;
         GetNode<Area2D>("KillZone").BodyEntered += OnKillZoneBodyEntered;
 
         if (RandomSeed)
@@ -114,7 +138,7 @@ public partial class RiftLevel : Node2D
             sample.Free();
         }
 
-        Layout = new RiftGenerator(definitions).Generate(seed);
+        Layout = new RiftGenerator(definitions, MinMiddleRooms, MaxMiddleRooms, IncludeBoss).Generate(seed);
         IReadOnlyList<RoomPlacement> placements = RoomPlacer.Place(Layout, room => widthsById[room.Id]);
         GD.Print($"Rift seed {seed}: {Layout}");
 
@@ -134,8 +158,49 @@ public partial class RiftLevel : Node2D
         _spawnPosition = rooms[0].PlayerSpawn?.GlobalPosition ?? new Vector2(150, RiftRoom.GroundY - 30);
         AddBounds(placements[0].X, placements[^1].Right);
         AddExits(rooms);
-        AddBoss(rooms);
+        if (IncludeBoss)
+        {
+            AddBoss(rooms);
+        }
+        else
+        {
+            AddRewardShrine(rooms[^1]);
+        }
+
         FillSpawns(seed, rooms);
+    }
+
+    /// <summary>
+    /// Puts the reward shrine at the last room's RewardPoint marker and locks the exit until a
+    /// power-up is claimed there.
+    /// </summary>
+    private void AddRewardShrine(RiftRoom lastRoom)
+    {
+        if (RewardScene is null || lastRoom.RewardPoint is not Marker2D point)
+        {
+            GD.PushWarning("This rift has no boss but no reward shrine either, so it gives no power-up.");
+            return;
+        }
+
+        RewardShrine shrine = RewardScene.Instantiate<RewardShrine>();
+        shrine.Name = "RewardShrine";
+        shrine.Position = point.GlobalPosition;
+        shrine.PowerUps = PowerUps;
+        shrine.Claimed += OnRewardClaimed;
+        GetNode<Node2D>("Spawns").AddChild(shrine);
+        RewardShrine = shrine;
+
+        // With every power-up maxed the shrine has nothing to give, so the exit stays open.
+        if (FinalExit != null && !shrine.IsClaimed)
+        {
+            FinalExit.LockedText = "Claim your power-up first";
+            FinalExit.Locked = true;
+        }
+    }
+
+    private void OnRewardClaimed(PowerUpKind kind)
+    {
+        FinalExit?.Unlock();
     }
 
     /// <summary>
@@ -292,9 +357,17 @@ public partial class RiftLevel : Node2D
             }
 
             RiftExit exit = ExitScene.Instantiate<RiftExit>();
+            exit.Position = point.GlobalPosition;
+            FinalExit = exit;
+            if (!Layout.HasBoss)
+            {
+                exit.Name = "Exit";
+                exitsParent.AddChild(exit);
+                continue;
+            }
+
             bool beforeBoss = i < bossIndex;
             exit.Name = beforeBoss ? "ExitBeforeBoss" : "ExitAfterBoss";
-            exit.Position = point.GlobalPosition;
             exitsParent.AddChild(exit);
 
             if (beforeBoss)

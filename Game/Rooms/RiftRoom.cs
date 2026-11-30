@@ -56,6 +56,9 @@ public partial class RiftRoom : Node2D
     /// <summary>Where the mini-boss appears. Only boss rooms have one.</summary>
     public Marker2D? BossSpawn => GetNodeOrNull<Marker2D>("BossSpawn");
 
+    /// <summary>Where a special rift's reward shrine stands, or null if the room has none.</summary>
+    public Marker2D? RewardPoint => GetNodeOrNull<Marker2D>("RewardPoint");
+
     /// <summary>
     /// The world-space rectangles of every solid rectangle shape in the room (floors, walls and
     /// platforms, including one-way ones). Used to check a spawn spot is clear. The room must be

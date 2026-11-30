@@ -13,7 +13,8 @@ public partial class RiftExit : Area2D
     public const string GroupName = "rift_exits";
 
     private const string OpenPrompt = "[E] Leave Rift";
-    private const string LockedPrompt = "Defeat the boss to unlock";
+    /// <summary>The prompt on a locked exit when <see cref="LockedText"/> isn't changed.</summary>
+    public const string BossLockedText = "Defeat the boss to unlock";
     private static readonly Color LockedTint = new(1f, 0.35f, 0.35f, 0.6f);
 
     private Label _prompt = null!;
@@ -21,6 +22,10 @@ public partial class RiftExit : Area2D
 
     /// <summary>True while the player is close enough to interact.</summary>
     public bool PlayerInRange { get; private set; }
+
+    /// <summary>What the prompt says while the exit is locked, such as "Defeat the boss to unlock".</summary>
+    [Export]
+    public string LockedText { get; set; } = BossLockedText;
 
     /// <summary>True while the exit is shut. A locked exit can't be used and is tinted red.</summary>
     [Export]
@@ -56,7 +61,7 @@ public partial class RiftExit : Area2D
     {
         if (Locked)
         {
-            GD.Print("The exit is locked. Defeat the boss first.");
+            GD.Print($"The exit is locked: {LockedText}.");
             return false;
         }
 
@@ -69,13 +74,13 @@ public partial class RiftExit : Area2D
     public void Unlock()
     {
         Locked = false;
-        GD.Print("The boss is defeated. The exit is open.");
+        GD.Print("The exit is open.");
     }
 
     private void UpdateLook()
     {
         Modulate = Locked ? LockedTint : Colors.White;
-        _prompt.Text = Locked ? LockedPrompt : OpenPrompt;
+        _prompt.Text = Locked ? LockedText : OpenPrompt;
     }
 
     private void OnBodyEntered(Node2D body)

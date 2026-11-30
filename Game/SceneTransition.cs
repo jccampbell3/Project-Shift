@@ -72,6 +72,7 @@ public partial class SceneTransition : Node
         Travel.Register(new RiftDefinition(ForestRiftId, "res://World/ForestRift.tscn"));
         Travel.Register(new RiftDefinition(CaveRiftId, "res://World/CaveRift.tscn"));
         Travel.Register(new RiftDefinition(LavaRiftId, "res://World/LavaRift.tscn"));
+        Travel.Register(new RiftDefinition(SpecialRifts.RiftId, "res://World/SpecialRift.tscn"));
     }
 
     /// <summary>

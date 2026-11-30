@@ -1,0 +1,27 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://RiftLevel.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_start.tscn" id="2_start"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_flat.tscn" id="3_flat"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_step_up.tscn" id="4_up"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_high.tscn" id="5_high"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_step_down.tscn" id="6_down"]
+[ext_resource type="PackedScene" path="res://Rooms/Special/special_shrine.tscn" id="7_shrine"]
+[ext_resource type="PackedScene" path="res://RewardShrine.tscn" id="8_reward"]
+[ext_resource type="PackedScene" path="res://World/IronOreNode.tscn" id="9_ore"]
+
+[node name="SpecialRift" instance=ExtResource("1_base")]
+RoomScenes = [ExtResource("2_start"), ExtResource("3_flat"), ExtResource("4_up"), ExtResource("5_high"), ExtResource("6_down"), ExtResource("7_shrine")]
+OreScene = ExtResource("9_ore")
+RewardScene = ExtResource("8_reward")
+IncludeBoss = false
+MinMiddleRooms = 2
+MaxMiddleRooms = 3
+EnemyFillChance = 0.35
+ResourceFillChance = 0.75
+
+[node name="Color" parent="Background" index="0"]
+color = Color(0.16, 0.12, 0.04, 1)
+
+[node name="Rooms" parent="." index="1"]
+modulate = Color(1.15, 1.05, 0.75, 1)
