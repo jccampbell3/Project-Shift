@@ -1,8 +1,9 @@
 using Godot;
+using Shift.Core;
 
 /// <summary>
-/// The hub overworld. Places the player at the spawn point when the hub loads,
-/// sends them back there if they ever fall into the kill zone below the map, and opens the bank
+/// The hub overworld. Places the player at the spawn point when the hub loads (or beside the rift
+/// they just came out of), sends them back there if they ever fall into the kill zone below the map, and opens the bank
 /// screen when the player uses a bank chest.
 /// </summary>
 public partial class Hub : Node2D
@@ -28,12 +29,21 @@ public partial class Hub : Node2D
         }
 
         RespawnPlayer();
+
+        // Coming back out of a rift: stand beside that rift instead of at the usual spawn point.
+        if (SceneTransition.Instance.Travel.TryTakePendingSpawn(AreaLoader.HubId, out ReturnPoint spot))
+        {
+            PlacePlayer(new Vector2(spot.X, spot.Y));
+        }
     }
 
     /// <summary>Moves the player to the spawn point and stops all movement.</summary>
-    public void RespawnPlayer()
+    public void RespawnPlayer() => PlacePlayer(_spawn.GlobalPosition);
+
+    /// <summary>Moves the player to this position and stops all movement.</summary>
+    private void PlacePlayer(Vector2 position)
     {
-        _player.GlobalPosition = _spawn.GlobalPosition;
+        _player.GlobalPosition = position;
         _player.Velocity = Vector2.Zero;
         // Snap the camera instead of letting it slowly pan back from where the player fell.
         _player.GetNode<Camera2D>("Camera2D").ResetSmoothing();

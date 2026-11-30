@@ -39,7 +39,7 @@ dotnet test
 | A / D | Move left / right |
 | Space | Jump |
 | Left mouse click | Attack (aims at the mouse) |
-| E | Interact (mine ore, open or close the bank) |
+| E | Interact (mine ore, open or close the bank, enter or leave a rift) |
 | Esc | Close the bank |
 
 ## Changelog
@@ -61,3 +61,4 @@ dotnet test
 - Added the Mining skill and ore nodes: press E near a copper ore rock to mine it over time (3 s at level 1, faster as Mining levels up), gaining Copper Ore and 5 Mining XP; the rock depletes and respawns after 10 s; a reusable `ResourceNode.tscn` scene with an `OreNode.tscn` variant, two placed in the hub; Core `ResourceNode` and `MiningSkill` with unit tests.
 - Added the Agility skill: moving gives 1 Agility XP per 300 px actually traveled (partial distance carries over) and each jump gives 1 XP; run speed rises 3% per Agility level, capped at 1.5x (450 px/s) so levels 16-20 stay controllable; Core `AgilitySkill` with unit tests.
 - Added the hub bank: press E at the chest on the left of the hub to open a placeholder bank screen and deposit or withdraw items one at a time or all at once; the bank has no slot or stack limit, withdrawing into a full inventory leaves the rest in the bank, and the bank lives in a new `GameState` autoload so death and rifts never touch it; the player stands still while the bank is open; Core `Bank` with unit tests.
+- Added the rift entrance and transition: press E at the purple rift on the right of the hub to fade into a placeholder rift level with enemies, and press E at its exit to fade back to the hub beside the rift; skills and inventory moved into the `GameState` autoload so they carry over, with Core `RiftTravel` tracking the trip and return point (23 new tests).
