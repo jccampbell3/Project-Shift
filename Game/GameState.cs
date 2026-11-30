@@ -7,6 +7,7 @@ using Shift.Core;
 /// scene. Scenes such as the hub and rifts are freed and reloaded as the player travels, so the
 /// Player node is rebuilt each time and reads its skills and inventory from here.
 /// Dying in a rift empties the inventory and the bank; only the keep slots survive.
+/// Upgrades bought in the shop are permanent and are never lost on death.
 /// </summary>
 public partial class GameState : Node
 {
@@ -36,8 +37,28 @@ public partial class GameState : Node
     /// </summary>
     public KeepSlots KeepSlots { get; } = new();
 
+    /// <summary>The weapon upgrade track. Its current tier adds flat melee damage. Not lost on death.</summary>
+    public UpgradeTrack Weapon { get; } = WeaponTiers.CreateTrack();
+
+    /// <summary>The hub shop. More upgrade tracks (armor, tools, bags) can be added to it later.</summary>
+    public Shop Shop { get; }
+
+    /// <summary>
+    /// TESTING ONLY: coins put in the inventory when the game starts, so the shop can be tried
+    /// without farming first. Set to 0 before release.
+    /// </summary>
+    public const int TestStartingCoins = 500;
+
     public GameState()
     {
+        Shop = new Shop(Weapon);
+        if (TestStartingCoins > 0)
+        {
+            Inventory.Add(LootTables.Coin, TestStartingCoins);
+            GD.Print($"Test start: added {TestStartingCoins} coins to the inventory.");
+        }
+
+        Weapon.Changed += () => GD.Print($"Bought {Weapon.CurrentName} (+{Weapon.CurrentBonus} melee damage).");
         Combat = CombatSkill.AddTo(Skills);
         Mining = MiningSkill.AddTo(Skills);
         Agility = AgilitySkill.AddTo(Skills);

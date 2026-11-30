@@ -4,13 +4,14 @@ using Shift.Core;
 /// <summary>
 /// The hub overworld. Places the player at the spawn point when the hub loads (or beside the rift
 /// they just came out of), sends them back there if they ever fall into the kill zone below the map, and opens the bank
-/// screen when the player uses a bank chest.
+/// screen when the player uses a bank chest and the shop screen when they use the shop stall.
 /// </summary>
 public partial class Hub : Node2D
 {
     private Player _player = null!;
     private Marker2D _spawn = null!;
     private BankPanel _bankPanel = null!;
+    private ShopPanel _shopPanel = null!;
 
     public override void _Ready()
     {
@@ -25,6 +26,16 @@ public partial class Hub : Node2D
             if (node is BankChest chest)
             {
                 chest.Opened += inventory => _bankPanel.Open(chest.Bank, inventory, GameState.Instance.KeepSlots, _player);
+            }
+        }
+
+        // Every shop stall opens the same shop screen.
+        _shopPanel = GetNode<ShopPanel>("ShopPanel");
+        foreach (Node node in GetTree().GetNodesInGroup(ShopStall.GroupName))
+        {
+            if (node is ShopStall stall)
+            {
+                stall.Opened += inventory => _shopPanel.Open(stall.Shop, inventory, _player);
             }
         }
 
