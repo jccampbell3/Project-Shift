@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The overworld area maps. WorldAtlas reads them from the assembly, so the game and the tests use the same files. -->
+    <EmbeddedResource Include="World\Maps\*.txt" />
+  </ItemGroup>
+
 </Project>

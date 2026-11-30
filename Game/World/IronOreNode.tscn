@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://OreNode.tscn" id="1_base"]
+
+[node name="IronOreNode" instance=ExtResource("1_base")]
+ItemId = "iron_ore"
+ItemName = "Iron Ore"
+BaseGatherTime = 4.5
+RespawnTime = 14.0
+XpReward = 8
+ReadyColor = Color(0.85, 0.92, 1.2, 1)

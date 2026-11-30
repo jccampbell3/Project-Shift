@@ -224,4 +224,16 @@ public class RiftTravelTests
         Assert.False(travel.TryTakePendingSpawn("hub", out _));
         Assert.Equal(secondReturn, travel.Exit());
     }
+
+    [Fact]
+    public void ForgetPendingSpawn_DropsTheReturnPoint()
+    {
+        RiftTravel travel = CreateWithTestRift();
+        travel.Enter("test_rift", BesideRift);
+        travel.Exit();
+
+        travel.ForgetPendingSpawn();
+
+        Assert.False(travel.TryTakePendingSpawn("hub", out _));
+    }
 }

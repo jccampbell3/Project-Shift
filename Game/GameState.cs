@@ -7,11 +7,13 @@ using Shift.Core;
 /// Always-loaded node (autoload) that holds the player's progress, which has to outlive any one
 /// scene. Scenes such as the hub and rifts are freed and reloaded as the player travels, so the
 /// Player node is rebuilt each time and reads its skills and inventory from here.
-/// Dying in a rift empties the inventory and the bank; only the keep slots survive.
+/// Dying anywhere outside the hub (in a rift or out in the world) empties the inventory and the bank;
+/// only the keep slots survive.
 /// Upgrades bought in the shop are permanent and are never lost on death.
 /// Progress is loaded from the save file when the game starts (see <see cref="SaveSystem"/>);
-/// a missing or damaged save starts a new game. It auto-saves when the player arrives in the hub,
-/// after bank, keep slot and shop actions, after a death, and when the window is closed in the hub.
+/// a missing or damaged save starts a new game. It auto-saves when the player arrives in the hub or any
+/// overworld area, after bank, keep slot and shop actions, after a death, and when the window is closed
+/// outside a rift. The save remembers which area the player was in and the hub teleport's cooldown.
 /// Nothing is saved while the player is in a rift, so quitting mid-run loses what was carried there.
 /// </summary>
 public partial class GameState : Node
@@ -60,6 +62,14 @@ public partial class GameState : Node
     /// <summary>The hub shop. It sells the weapon, armor, tool and bag tracks.</summary>
     public Shop Shop { get; }
 
+    /// <summary>
+    /// The hub teleport (H). Its 5 minute cooldown lives here so it keeps counting through every scene, and is saved.
+    /// </summary>
+    public HubTeleport HubTeleport { get; } = new();
+
+    /// <summary>The area the game starts in: the one in the save, or the hub.</summary>
+    public string StartAreaId { get; private set; } = AreaLoader.HubId;
+
     /// <summary>Every item the game knows, used to turn item ids in the save back into items.</summary>
     public ItemCatalog Items { get; } = ItemCatalog.CreateDefault();
 
@@ -94,6 +104,7 @@ public partial class GameState : Node
         Foraging = ForagingSkill.AddTo(Skills);
         Agility = AgilitySkill.AddTo(Skills);
         Skills.SkillLeveledUp += (skill, level) => GD.Print($"{skill.Name} leveled up to {level}!");
+        HubTeleport.Completed += () => SceneTransition.Instance.TeleportToHub();
     }
 
     public override void _EnterTree()
@@ -115,9 +126,24 @@ public partial class GameState : Node
         Bag.Changed += RequestSave;
     }
 
+    public override void _Process(double delta)
+    {
+        // The cooldown counts down everywhere, and a running channel finishes here.
+        HubTeleport.Update((float)delta);
+    }
+
+    public override void _ExitTree()
+    {
+        // Every area and rift builds lots of shapes and styles in code. After a long session some of their C#
+        // wrappers can still be waiting for the garbage collector when the game quits, and Godot then reports them
+        // as leaked and can crash while shutting C# down. Collecting here, before that happens, avoids it.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
     public override void _Notification(int what)
     {
-        // Closing the window in the hub keeps anything gathered there since the last save.
+        // Closing the window outside a rift keeps anything gathered since the last save.
         if (what == NotificationWMCloseRequest && !IsInRift)
         {
             Save();
@@ -168,6 +194,8 @@ public partial class GameState : Node
 
                 // The save stores the slot count, but make sure a loaded bag always gives its slots.
                 BagTiers.ApplyTo(Bag, Inventory);
+                HubTeleport.RestoreCooldown(result.Data.HubTeleportCooldown);
+                StartAreaId = ValidStartArea(result.Data.CurrentArea);
                 LoadedFromSave = true;
                 GD.Print($"Loaded save from {SaveSystem.GlobalSavePath}.");
                 break;
@@ -192,7 +220,8 @@ public partial class GameState : Node
     {
         try
         {
-            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop);
+            string? area = AreaManager.Instance?.CurrentAreaId;
+            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft);
             SaveSystem.Write(SaveSerializer.ToJson(data));
             SaveCount++;
             GD.Print("Game saved.");
@@ -203,6 +232,23 @@ public partial class GameState : Node
             GD.PushError($"Couldn't save the game to {SaveSystem.GlobalSavePath}: {e.Message}");
             return false;
         }
+    }
+
+    /// <summary>The saved area if the game still has it, otherwise the hub.</summary>
+    private static string ValidStartArea(string? saved)
+    {
+        if (string.IsNullOrWhiteSpace(saved))
+        {
+            return AreaLoader.HubId;
+        }
+
+        if (AreaManager.Instance?.Loader.Contains(saved) == true)
+        {
+            return saved;
+        }
+
+        GD.PushWarning($"Save: unknown area '{saved}'. Starting in the hub.");
+        return AreaLoader.HubId;
     }
 
     private void StartNewGame()

@@ -2,10 +2,16 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// The player character. Handles running, gravity, jumping, the melee swing, taking hits, skills, gathering, and opening the bank.
-/// All tuning numbers come from <see cref="MovementStats"/>, <see cref="MeleeStats"/>,
-/// <see cref="Shift.Core.Invulnerability"/>, <see cref="CombatSkill"/>, <see cref="MiningSkill"/>, <see cref="ForagingSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
+/// The player character. Handles running, gravity, jumping, the dash, climbing, the hub teleport, the melee swing,
+/// taking hits, skills, gathering, and opening the bank.
+/// All tuning numbers come from <see cref="MovementStats"/>, <see cref="DashStats"/>, <see cref="ClimbStats"/>,
+/// <see cref="MeleeStats"/>, <see cref="Shift.Core.Invulnerability"/>, <see cref="Shift.Core.HubTeleport"/>,
+/// <see cref="CombatSkill"/>, <see cref="MiningSkill"/>, <see cref="ForagingSkill"/> and <see cref="AgilitySkill"/> in Shift.Core.
 /// </summary>
+/// <remarks>
+/// Controls: A/D run, Space jump, W/S climb (on vines and ladders), Shift dash toward the held keys,
+/// H hub teleport, E interact, left click swing.
+/// </remarks>
 public partial class Player : CharacterBody2D
 {
     // How many times per second the sprite blinks while invulnerable.
@@ -17,12 +23,22 @@ public partial class Player : CharacterBody2D
     // Below this horizontal speed the player counts as standing still for the run animation.
     private const float RunAnimationThreshold = 10f;
 
+    // How many fading copies of the sprite a dash leaves along its path.
+    private const int DashGhosts = 4;
+
+    private static readonly Color DashGhostColor = new(0.55f, 0.85f, 1f, 0.55f);
+    private static readonly Color ChannelColor = new(0.75f, 0.55f, 1f);
+
     private AnimatedSprite2D _sprite = null!;
     private float _hurtPoseLeft;
     private Node2D _swordPivot = null!;
     private ColorRect _sword = null!;
     private Area2D _hitbox = null!;
     private CollisionShape2D _hitboxShape = null!;
+    private ProgressBar _channelBar = null!;
+    private Hud? _hud;
+    private int _climbZones;
+    private int _facing = 1;
 
     // Direction of the current swing in radians, locked when the swing starts
     // so moving the mouse mid-swing doesn't bend the arc.
@@ -33,6 +49,18 @@ public partial class Player : CharacterBody2D
     /// for example <c>Stats = Stats.WithRunSpeedMultiplier(1.2f)</c>.
     /// </summary>
     public MovementStats Stats { get; set; } = new();
+
+    /// <summary>The dash (Shift): a short teleport toward the held keys, with a cooldown.</summary>
+    public Dash Dash { get; } = new();
+
+    /// <summary>Climbing marked walls with W and S.</summary>
+    public Climbing Climbing { get; } = new();
+
+    /// <summary>True while the player's body overlaps a climbable wall.</summary>
+    public bool TouchingClimbable => _climbZones > 0;
+
+    /// <summary>-1 when facing left, +1 when facing right. A dash with no keys held goes this way.</summary>
+    public int Facing => _facing;
 
     /// <summary>The melee swing: timing, cooldown, and one hit per target per swing.</summary>
     public MeleeAttack Melee { get; private set; } = new(new MeleeStats());
@@ -58,15 +86,18 @@ public partial class Player : CharacterBody2D
     /// <summary>The Foraging skill. It earns XP from plant and tree nodes and makes foraging faster.</summary>
     public ForagingSkill Foraging => GameState.Instance.Foraging;
 
-    /// <summary>The Agility skill. It earns XP from moving and jumping and makes the player run faster.</summary>
+    /// <summary>The Agility skill. It earns XP from moving, climbing, jumping and dashing, and makes the player run faster.</summary>
     public AgilitySkill Agility => GameState.Instance.Agility;
+
+    /// <summary>The hub teleport (H). Stored in <see cref="GameState"/> so its cooldown survives scene changes.</summary>
+    public HubTeleport HubTeleport => GameState.Instance.HubTeleport;
 
     /// <summary>What the player is carrying. Gathered resources go here. Stored in <see cref="GameState"/>.</summary>
     public Inventory Inventory => GameState.Instance.Inventory;
 
     /// <summary>
     /// True while a menu such as the bank is open. The player then stands still and ignores
-    /// move, jump, attack and interact, so clicking a menu button doesn't also swing the sword.
+    /// move, jump, dash, attack and interact, so clicking a menu button doesn't also swing the sword.
     /// The HUD hides while the player is busy, so it doesn't cover the menu.
     /// </summary>
     public bool IsBusy
@@ -127,6 +158,7 @@ public partial class Player : CharacterBody2D
         _hitboxShape = GetNode<CollisionShape2D>("SwordPivot/Hitbox/CollisionShape2D");
 
         FitHitboxToSword();
+        BuildChannelBar();
         BindHud();
     }
 
@@ -134,6 +166,9 @@ public partial class Player : CharacterBody2D
     {
         // GameState outlives this node, so stop listening when the scene is freed.
         Armor.Changed -= ApplyArmor;
+
+        // Leaving the scene (a gate, a rift, a death) stops a channel that hasn't finished.
+        HubTeleport.Cancel();
     }
 
     /// <summary>
@@ -149,57 +184,221 @@ public partial class Player : CharacterBody2D
 
     /// <summary>
     /// Connects the HUD child (in Player.tscn) to this player's health and the skills, inventory and
-    /// keep slots in <see cref="GameState"/>. The hub and every rift use this scene, so the HUD shows in both.
+    /// keep slots in <see cref="GameState"/>. The hub, every area and every rift use this scene, so the HUD shows in all.
     /// </summary>
     private void BindHud()
     {
-        Hud? hud = GetNodeOrNull<Hud>("HUD");
-        if (hud == null)
+        _hud = GetNodeOrNull<Hud>("HUD");
+        if (_hud == null)
         {
             return;
         }
 
-        hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
-        hud.Visible = !IsBusy;
-        BusyChanged += busy => hud.Visible = !busy;
+        _hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
+        _hud.BindAbilities(Dash, HubTeleport);
+        _hud.Visible = !IsBusy;
+        BusyChanged += busy => _hud.Visible = !busy;
     }
+
+    // Steps left to grab a wall the player has just been placed on (see GrabWallOnArrival).
+    private int _grabOnArrivalSteps;
+
+    /// <summary>
+    /// Holds on to the climbable wall the player has just been placed on, instead of falling, for example when they
+    /// arrive at the top of a shaft. The wall is found over the next few physics steps.
+    /// </summary>
+    public void GrabWallOnArrival() => _grabOnArrivalSteps = 10;
+
+    /// <summary>Called by a <see cref="ClimbZone"/> when the player's body starts touching it.</summary>
+    public void EnterClimbZone() => _climbZones++;
+
+    /// <summary>Called by a <see cref="ClimbZone"/> when the player's body stops touching it.</summary>
+    public void ExitClimbZone() => _climbZones = Mathf.Max(_climbZones - 1, 0);
 
     public override void _PhysicsProcess(double delta)
     {
+        float dt = (float)delta;
+        Dash.Update(dt);
+
+        bool busy = IsBusy;
+        float inputX = busy ? 0f : Input.GetAxis("move_left", "move_right");
+        float inputY = busy ? 0f : Input.GetAxis("move_up", "move_down");
+        bool jumpPressed = !busy && Input.IsActionJustPressed("jump");
+        if (Mathf.Abs(inputX) > 0.1f)
+        {
+            _facing = inputX < 0 ? -1 : 1;
+        }
+
+        if (_grabOnArrivalSteps > 0)
+        {
+            _grabOnArrivalSteps--;
+            if (TouchingClimbable)
+            {
+                Climbing.Grab();
+                _grabOnArrivalSteps = 0;
+            }
+        }
+
+        ClimbStep climb = Climbing.Update(TouchingClimbable, inputX, inputY, jumpPressed, IsOnFloor());
         Vector2 velocity = Velocity;
 
-        // Gravity: speed up the fall while in the air. In Godot 2D, +Y points down.
-        if (!IsOnFloor())
+        if (climb.IsClimbing)
         {
-            velocity.Y += Stats.Gravity * (float)delta;
+            // Holding the wall: no gravity, W/S move up and down, A/D move slowly sideways.
+            velocity = new Vector2(climb.VelocityX, climb.VelocityY);
+            Dash.Refill();
         }
-
-        // Jump: only allowed while standing on the floor. Negative Y is up.
-        if (!IsBusy && Input.IsActionJustPressed("jump") && IsOnFloor())
+        else
         {
-            velocity.Y = -Stats.JumpForce;
-            Agility.AwardJump();
-        }
+            switch (climb.Event)
+            {
+                case ClimbEvent.ClimbedOffTop:
+                    velocity.Y = climb.VelocityY;
+                    break;
+                case ClimbEvent.JumpedOff:
+                    velocity.Y = -Stats.JumpForce;
+                    Agility.AwardJump();
+                    break;
+                case ClimbEvent.LetGo:
+                    velocity.Y = 0f;
+                    break;
+            }
 
-        // Run: -1 (left), 0 (none or both), or +1 (right). Agility makes the run faster.
-        float direction = IsBusy ? 0f : Input.GetAxis("move_left", "move_right");
-        velocity.X = direction * RunSpeed;
+            // Gravity: speed up the fall while in the air. In Godot 2D, +Y points down.
+            if (!IsOnFloor())
+            {
+                velocity.Y += Stats.Gravity * dt;
+            }
+
+            // Jump: only allowed while standing on the floor. Negative Y is up.
+            if (jumpPressed && climb.Event != ClimbEvent.JumpedOff && IsOnFloor())
+            {
+                velocity.Y = -Stats.JumpForce;
+                Agility.AwardJump();
+            }
+
+            // Run: -1 (left), 0 (none or both), or +1 (right). Agility makes the run faster.
+            velocity.X = inputX * RunSpeed;
+        }
 
         Velocity = velocity;
-        float startX = GlobalPosition.X;
+        Vector2 start = GlobalPosition;
         MoveAndSlide();
 
+        if (IsOnFloor())
+        {
+            Dash.Refill();
+        }
+
         // Agility XP counts the distance actually moved, so running into a wall earns nothing.
-        Agility.AddDistance(Mathf.Abs(GlobalPosition.X - startX));
+        // Climbing counts too.
+        float moved = Mathf.Abs(GlobalPosition.X - start.X);
+        if (Climbing.IsClimbing)
+        {
+            moved += Mathf.Abs(GlobalPosition.Y - start.Y);
+        }
 
-        UpdateMelee((float)delta);
-        UpdateInvulnerability((float)delta);
-        UpdateAnimation((float)delta);
+        Agility.AddDistance(moved);
 
-        if (!IsBusy && Input.IsActionJustPressed("interact"))
+        if (!busy && Input.IsActionJustPressed("dash"))
+        {
+            TryDash(inputX, inputY);
+        }
+
+        if (!busy && Input.IsActionJustPressed("hub_teleport"))
+        {
+            TryStartHubTeleport();
+        }
+
+        UpdateMelee(dt);
+        UpdateInvulnerability(dt);
+        UpdateAnimation(dt);
+        UpdateChannelBar();
+
+        if (!busy && Input.IsActionJustPressed("interact"))
         {
             TryInteract();
         }
+    }
+
+    /// <summary>
+    /// Dashes toward the held direction keys (or the way the player faces). The body moves straight there in one
+    /// step, stopping at walls and sliding along them, and leaves fading copies of itself along the way.
+    /// Returns why it did or didn't dash.
+    /// </summary>
+    public DashResult TryDash(float inputX, float inputY)
+    {
+        bool grounded = IsOnFloor() || Climbing.IsClimbing;
+        DashResult result = Dash.TryStart(inputX, inputY, _facing, grounded);
+        if (result != DashResult.Dashed)
+        {
+            return result;
+        }
+
+        Climbing.Release();
+        Vector2 from = GlobalPosition;
+        var motion = new Vector2(Dash.LastOffset.X, Dash.LastOffset.Y);
+
+        // One slide along whatever the dash hits, so a diagonal dash into a floor or wall still goes somewhere.
+        KinematicCollision2D? hit = MoveAndCollide(motion);
+        if (hit != null)
+        {
+            Vector2 rest = hit.GetRemainder().Slide(hit.GetNormal());
+            if (rest.LengthSquared() > 1f)
+            {
+                MoveAndCollide(rest);
+            }
+        }
+
+        // Stop falling, so a dash feels like a teleport instead of being dragged down by the fall.
+        Velocity = new Vector2(Velocity.X, 0f);
+        Agility.AwardDash();
+        LeaveDashGhosts(from, GlobalPosition);
+        return result;
+    }
+
+    /// <summary>
+    /// Starts the hub teleport channel if it's allowed here and ready, and says why not if it isn't.
+    /// Returns what happened.
+    /// </summary>
+    public HubTeleportStart TryStartHubTeleport()
+    {
+        bool inRift = SceneTransition.Instance.Travel.IsInRift;
+        HubTeleportStart result = SceneTransition.Instance.IsTransitioning
+            ? HubTeleportStart.AlreadyChanneling
+            : HubTeleport.TryStart(inRift, AreaManager.Instance.IsInHub);
+
+        string? message = result switch
+        {
+            HubTeleportStart.Started => "Teleporting home... (taking damage cancels it)",
+            HubTeleportStart.OnCooldown => $"Hub teleport is recharging ({HubTeleport.FormatCooldown(HubTeleport.CooldownLeft)}).",
+            HubTeleportStart.InRift => "The hub teleport doesn't work inside a rift. Find an exit.",
+            HubTeleportStart.AlreadyInHub => "You're already in the hub.",
+            _ => null,
+        };
+
+        if (message != null)
+        {
+            GD.Print(message);
+            _hud?.ShowToast(message);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Called every physics step while the player touches lava: bounces them up and out, and hurts them unless
+    /// they're still invulnerable from the last hit.
+    /// </summary>
+    public void TouchLava(int damage, float bounceSpeed)
+    {
+        Climbing.Release();
+        if (Velocity.Y > -bounceSpeed * 0.5f)
+        {
+            Velocity = new Vector2(Velocity.X, -bounceSpeed);
+        }
+
+        TryTakeHit(damage);
     }
 
     /// <summary>
@@ -343,7 +542,8 @@ public partial class Player : CharacterBody2D
 
     /// <summary>
     /// Deals <paramref name="damage"/> to the player unless they're still invulnerable from the last hit.
-    /// A hit that lands starts a new invulnerability window. Returns true if the hit landed.
+    /// A hit that lands starts a new invulnerability window and cancels a hub teleport channel.
+    /// Returns true if the hit landed.
     /// </summary>
     public bool TryTakeHit(int damage)
     {
@@ -355,25 +555,31 @@ public partial class Player : CharacterBody2D
         Health.Health.TakeDamage(damage);
         _hurtPoseLeft = HurtPoseSeconds;
         GD.Print($"Player hit for {damage}. Health: {Health.Health.CurrentHealth}/{Health.Health.MaxHealth}");
+
+        if (HubTeleport.Cancel())
+        {
+            GD.Print("The hub teleport was interrupted.");
+            _hud?.ShowToast("Hub teleport interrupted!");
+        }
+
         return true;
     }
 
     /// <summary>
-    /// Dying in a rift takes the death penalty and sends the player back to the hub.
-    /// Nothing in the hub can kill the player, but if something does, health just refills.
+    /// Dying anywhere outside the hub (a rift or an overworld area) takes the death penalty and sends the player
+    /// back to the hub. Nothing in the hub can kill the player, but if something does, health just refills.
     /// </summary>
     private void OnDied()
     {
-        if (SceneTransition.Instance.Travel.IsInRift)
-        {
-            // Stand still and ignore input during the fade out.
-            IsBusy = true;
-            SceneTransition.Instance.DieInRift();
-        }
-        else
+        if (AreaManager.Instance.IsInHub)
         {
             Health.Reset();
+            return;
         }
+
+        // Stand still and ignore input during the fade out.
+        IsBusy = true;
+        SceneTransition.Instance.Die();
     }
 
     private void UpdateInvulnerability(float delta)
@@ -382,12 +588,13 @@ public partial class Player : CharacterBody2D
 
         // Blink by fading the sprite on and off while hits are being ignored.
         bool dim = Invulnerability.IsActive && (int)(Invulnerability.TimeLeft * BlinkRate) % 2 == 0;
-        _sprite.Modulate = dim ? new Color(1, 1, 1, 0.3f) : Colors.White;
+        Color tint = HubTeleport.IsChanneling ? ChannelColor : Colors.White;
+        _sprite.Modulate = dim ? tint with { A = 0.3f } : tint;
     }
 
     /// <summary>
     /// Picks the sprite animation from what the body is doing: hurt just after a hit, jump (rising or
-    /// falling frame) in the air, run while moving on the floor, otherwise idle. Only the look changes;
+    /// falling frame) in the air or on a wall, run while moving on the floor, otherwise idle. Only the look changes;
     /// movement and collision don't depend on it.
     /// </summary>
     private void UpdateAnimation(float delta)
@@ -398,10 +605,20 @@ public partial class Player : CharacterBody2D
         {
             _sprite.FlipH = Velocity.X < 0f;
         }
+        else if (Mathf.Abs(Velocity.X) <= RunAnimationThreshold && !Climbing.IsClimbing)
+        {
+            _sprite.FlipH = _facing < 0;
+        }
 
         if (_hurtPoseLeft > 0f)
         {
             Play("hurt");
+        }
+        else if (Climbing.IsClimbing)
+        {
+            // No climb art in the pack: hold the jump pose, swapping frames as the player moves.
+            Play("jump");
+            _sprite.Frame = Mathf.Abs(Velocity.Y) > 1f && (int)(GlobalPosition.Y / 16f) % 2 == 0 ? 1 : 0;
         }
         else if (!IsOnFloor())
         {
@@ -420,6 +637,59 @@ public partial class Player : CharacterBody2D
         {
             _sprite.Play(animation);
         }
+    }
+
+    /// <summary>Copies of the sprite left along a dash, fading out quickly.</summary>
+    private void LeaveDashGhosts(Vector2 from, Vector2 to)
+    {
+        Node? parent = GetParent();
+        Texture2D? frame = _sprite.SpriteFrames?.GetFrameTexture(_sprite.Animation, _sprite.Frame);
+        if (parent == null || frame == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < DashGhosts; i++)
+        {
+            float t = i / (float)DashGhosts;
+            var ghost = new Sprite2D
+            {
+                Texture = frame,
+                GlobalPosition = from.Lerp(to, t) + _sprite.Position,
+                Scale = _sprite.Scale,
+                FlipH = _sprite.FlipH,
+                Modulate = DashGhostColor with { A = DashGhostColor.A * (0.4f + (0.6f * t)) },
+            };
+            parent.AddChild(ghost);
+            Tween fade = ghost.CreateTween();
+            fade.TweenProperty(ghost, "modulate:a", 0f, 0.25f);
+            fade.TweenCallback(Callable.From(ghost.QueueFree));
+        }
+    }
+
+    /// <summary>A small bar above the head that fills while the hub teleport channels.</summary>
+    private void BuildChannelBar()
+    {
+        _channelBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Step = 0,
+            ShowPercentage = false,
+            Visible = false,
+            Position = new Vector2(-24, -52),
+            Size = new Vector2(48, 6),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _channelBar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.6f) });
+        _channelBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = ChannelColor });
+        AddChild(_channelBar);
+    }
+
+    private void UpdateChannelBar()
+    {
+        _channelBar.Visible = HubTeleport.IsChanneling;
+        _channelBar.Value = HubTeleport.ChannelProgress;
     }
 
     private void UpdateMelee(float delta)

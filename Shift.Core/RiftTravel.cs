@@ -125,6 +125,12 @@ public sealed class RiftTravel
     }
 
     /// <summary>
+    /// Forgets the waiting spawn point, for example when a death in a rift sends the player to the hub
+    /// instead of back beside the rift they entered.
+    /// </summary>
+    public void ForgetPendingSpawn() => _pendingSpawn = null;
+
+    /// <summary>
     /// If the player just left a rift for the area <paramref name="areaId"/>, gives the spot to
     /// place them and clears it. Returns false (and leaves it waiting) for any other area.
     /// </summary>

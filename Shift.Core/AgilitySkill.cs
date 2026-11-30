@@ -17,6 +17,9 @@ public sealed class AgilitySkill
     /// <summary>XP for each jump.</summary>
     public const int XpPerJump = 1;
 
+    /// <summary>XP for each dash. Small, like a jump, because dashing can be repeated.</summary>
+    public const int XpPerDash = 1;
+
     /// <summary>Run speed added per level after level 1 (0.03 = +3%).</summary>
     public const double SpeedBonusPerLevel = 0.03;
 
@@ -96,6 +99,10 @@ public sealed class AgilitySkill
     /// <summary>Gives XP for one jump.</summary>
     /// <returns>How many levels were gained.</returns>
     public int AwardJump() => Skill.AddXp(XpPerJump);
+
+    /// <summary>Gives XP for one dash.</summary>
+    /// <returns>How many levels were gained.</returns>
+    public int AwardDash() => Skill.AddXp(XpPerDash);
 
     /// <summary>Gives XP for a special event, such as finishing a parkour section.</summary>
     /// <returns>How many levels were gained.</returns>

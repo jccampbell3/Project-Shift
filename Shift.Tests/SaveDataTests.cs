@@ -403,7 +403,7 @@ public class SaveDataTests
     {
         var catalog = ItemCatalog.CreateDefault();
 
-        foreach (var item in new[] { LootTables.Coin, LootTables.CopperOre, LootTables.RiftShard, LootTables.ShiftCrystal, LootTables.VoidBlade, MiningSkill.CopperOre, ForagingSkill.Herb, ForagingSkill.Wood })
+        foreach (var item in new[] { LootTables.Coin, LootTables.CopperOre, LootTables.RiftShard, LootTables.ShiftCrystal, LootTables.VoidBlade, MiningSkill.CopperOre, ForagingSkill.Herb, ForagingSkill.Wood, MiningSkill.IronOre, MiningSkill.Obsidian, ForagingSkill.Glowcap, ForagingSkill.EmberBloom })
         {
             Assert.True(catalog.TryGet(item.Id, out var found));
             Assert.Equal(item, found);
@@ -425,5 +425,16 @@ public class SaveDataTests
 
         Assert.False(catalog.TryGet("nothing", out _));
         Assert.False(catalog.TryGet(null, out _));
+    }
+
+    [Fact]
+    public void Capture_StoresTheCurrentAreaAndTheHubTeleportCooldown()
+    {
+        var game = new World();
+        SaveData data = SaveData.Capture(game.Skills, game.Inventory, game.Bank, game.KeepSlots, game.Shop, "caves_depths", 42f);
+
+        Assert.Equal("caves_depths", data.CurrentArea);
+        Assert.Equal(42f, data.HubTeleportCooldown);
+        Assert.Null(game.Capture().CurrentArea);
     }
 }

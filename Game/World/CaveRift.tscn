@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://RiftLevel.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://World/Enemies/CaveSlime.tscn" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://World/IronOreNode.tscn" id="3_ore"]
+
+[node name="CaveRift" instance=ExtResource("1_base")]
+EnemyScene = ExtResource("2_enemy")
+OreScene = ExtResource("3_ore")
+EnemyFillChance = 0.65
+ResourceFillChance = 0.5
+
+[node name="Color" parent="Background" index="0"]
+color = Color(0.04, 0.05, 0.12, 1)
+
+[node name="Rooms" parent="." index="1"]
+modulate = Color(0.6, 0.65, 0.95, 1)

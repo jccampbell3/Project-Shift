@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://PlantNode.tscn" id="1_base"]
+
+[node name="EmberBloomNode" instance=ExtResource("1_base")]
+ItemId = "ember_bloom"
+ItemName = "Ember Bloom"
+BaseGatherTime = 4.5
+RespawnTime = 14.0
+XpReward = 9
+ReadyColor = Color(1.7, 0.75, 0.3, 1)
+DepletedColor = Color(0.35, 0.2, 0.15, 1)

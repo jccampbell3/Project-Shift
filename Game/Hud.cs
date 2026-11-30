@@ -6,7 +6,9 @@ using Shift.Core;
 /// Placeholder heads-up display: a health bar and one level + XP bar per skill at the top left, the
 /// keep slots at the top right, and the inventory slots along the bottom. All the numbers and text
 /// come from the Core <see cref="HudModel"/>, which listens to Core events, so this script never
-/// polls; it only redraws the part that changed. The UI is built in code like the bank and shop
+/// polls for them; it only redraws the part that changed. The one exception is the ability line
+/// (dash and hub teleport cooldowns), which is a countdown and so is refreshed each frame. It also
+/// shows the area name when the player arrives somewhere, and short messages ("toasts"). The UI is built in code like the bank and shop
 /// screens, so there is no layout to keep in sync while it is still a placeholder.
 /// Call <see cref="Bind"/> once the player exists. Leaving the scene unbinds everything, because the
 /// skills and inventory live in <see cref="GameState"/> and outlive this node.
@@ -30,6 +32,16 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _skillList = null!;
     private GridContainer _inventoryGrid = null!;
     private VBoxContainer _keepList = null!;
+
+    private Label _abilityLabel = null!;
+    private Label _bannerTitle = null!;
+    private Label _bannerSubtitle = null!;
+    private Control _banner = null!;
+    private Label _toast = null!;
+    private Tween? _bannerTween;
+    private Tween? _toastTween;
+    private Dash? _dash;
+    private HubTeleport? _hubTeleport;
 
     private readonly Dictionary<string, (ProgressBar Bar, Label Label)> _skillRows = new();
     private readonly List<Label> _inventoryLabels = new();
@@ -55,7 +67,61 @@ public partial class Hud : CanvasLayer
     /// <summary>The text in each keep slot, in slot order. An empty slot shows an empty string.</summary>
     public IReadOnlyList<string> KeepSlotTexts => TextsOf(_keepLabels);
 
+    /// <summary>The ability line's text, such as "Dash [Shift]: Ready   Hub teleport [H]: 4:59".</summary>
+    public string AbilityText => _abilityLabel.Text;
+
+    /// <summary>The area name the banner shows (it may have faded out).</summary>
+    public string BannerText => _bannerTitle.Text;
+
+    /// <summary>The last toast message.</summary>
+    public string ToastText => _toast.Text;
+
     public override void _Ready() => BuildLayout();
+
+    public override void _Process(double delta)
+    {
+        if (_dash == null || _hubTeleport == null)
+        {
+            return;
+        }
+
+        string dash = _dash.IsReady ? "Ready" : $"{_dash.CooldownLeft:0.0}s";
+        string home = _hubTeleport.IsChanneling
+            ? $"Channelling {_hubTeleport.ChannelProgress:P0}"
+            : HubTeleport.FormatCooldown(_hubTeleport.CooldownLeft);
+        _abilityLabel.Text = $"Dash [Shift]: {dash}   Hub teleport [H]: {home}";
+    }
+
+    /// <summary>Shows the dash and hub teleport cooldowns under the skills.</summary>
+    public void BindAbilities(Dash dash, HubTeleport hubTeleport)
+    {
+        _dash = dash;
+        _hubTeleport = hubTeleport;
+        _Process(0);
+    }
+
+    /// <summary>Shows a big area name in the middle of the screen that fades out after a moment.</summary>
+    public void ShowBanner(string title, string subtitle)
+    {
+        _bannerTitle.Text = title;
+        _bannerSubtitle.Text = subtitle;
+        _bannerTween?.Kill();
+        _banner.Modulate = Colors.White;
+        _bannerTween = CreateTween();
+        _bannerTween.TweenInterval(2.0);
+        _bannerTween.TweenProperty(_banner, "modulate:a", 0f, 1.0);
+    }
+
+    /// <summary>Shows a short message above the inventory that fades out.</summary>
+    public void ShowToast(string message)
+    {
+        _toast.Text = message;
+        _toastTween?.Kill();
+        _toast.Modulate = Colors.White;
+        _toastTween = CreateTween();
+        _toastTween.TweenInterval(1.8);
+        _toastTween.TweenProperty(_toast, "modulate:a", 0f, 0.6);
+    }
 
     public override void _ExitTree() => Unbind();
 
@@ -178,6 +244,32 @@ public partial class Hud : CanvasLayer
         _skillList = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _skillList.AddThemeConstantOverride("separation", 3);
         stats.AddChild(_skillList);
+
+        _abilityLabel = MakeLabel("", FontSize);
+        stats.AddChild(_abilityLabel);
+
+        // Centre: the area banner.
+        _banner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
+        _banner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _banner.GrowHorizontal = Control.GrowDirection.Both;
+        _banner.OffsetTop = 70;
+        _bannerTitle = MakeLabel("", 36);
+        _bannerTitle.HorizontalAlignment = HorizontalAlignment.Center;
+        _bannerSubtitle = MakeLabel("", 16);
+        _bannerSubtitle.HorizontalAlignment = HorizontalAlignment.Center;
+        _banner.AddChild(_bannerTitle);
+        _banner.AddChild(_bannerSubtitle);
+        root.AddChild(_banner);
+
+        // Above the inventory: toasts.
+        _toast = MakeLabel("", 15);
+        _toast.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        _toast.GrowHorizontal = Control.GrowDirection.Both;
+        _toast.GrowVertical = Control.GrowDirection.Begin;
+        _toast.OffsetBottom = -110;
+        _toast.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast.Modulate = Colors.Transparent;
+        root.AddChild(_toast);
 
         // Top right: keep slots.
         var keepPanel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

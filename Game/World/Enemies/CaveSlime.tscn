@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://Enemy.tscn" id="1_base"]
+
+[node name="CaveSlime" instance=ExtResource("1_base")]
+MaxHealth = 50
+ContactDamage = 15
+PatrolSpeed = 70.0
+KillXp = 30
+
+[node name="Visual" parent="." index="1"]
+modulate = Color(0.55, 0.75, 1.35, 1)

@@ -305,4 +305,15 @@ public class AgilitySkillTests
 
         Assert.Throws<ArgumentNullException>(() => agility.ScaleMovement(null!));
     }
+
+    [Fact]
+    public void AwardDash_GivesOneXp()
+    {
+        var skills = new SkillSet();
+        AgilitySkill agility = AgilitySkill.AddTo(skills);
+
+        agility.AwardDash();
+
+        Assert.Equal(AgilitySkill.XpPerDash, agility.Skill.Xp);
+    }
 }

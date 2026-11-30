@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://Enemy.tscn" id="1_base"]
+[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/mini-demon-frames.tres" id="2_frames"]
+
+[node name="LavaImp" instance=ExtResource("1_base")]
+MaxHealth = 110
+ContactDamage = 25
+PatrolSpeed = 110.0
+KillXp = 75
+
+[node name="Visual" parent="." index="1"]
+modulate = Color(1.5, 0.75, 0.55, 1)
+position = Vector2(0, -9)
+scale = Vector2(1.1, 1.1)
+sprite_frames = ExtResource("2_frames")
+animation = &"run"
+autoplay = "run"

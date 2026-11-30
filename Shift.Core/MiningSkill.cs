@@ -22,6 +22,12 @@ public sealed class MiningSkill
     /// <summary>The ore the basic ore node gives.</summary>
     public static readonly Item CopperOre = new("copper_ore", "Copper Ore");
 
+    /// <summary>Ore mined in the Echo Caves and the Crystal Hollows. Slower to mine than copper and worth more XP.</summary>
+    public static readonly Item IronOre = new("iron_ore", "Iron Ore");
+
+    /// <summary>Volcanic glass mined in the Lava Deep. The slowest ore, with the most XP.</summary>
+    public static readonly Item Obsidian = new("obsidian", "Obsidian");
+
     /// <summary>Wraps an existing skill, such as one already in the player's <see cref="SkillSet"/>.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="skill"/> is null.</exception>
     public MiningSkill(Skill skill)

@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://TrainingDummy.tscn" id="3_dummy"]
-[ext_resource type="PackedScene" path="res://Enemy.tscn" id="4_enemy"]
+[ext_resource type="Script" path="res://World/AreaGate.cs" id="4_gate"]
 [ext_resource type="PackedScene" path="res://OreNode.tscn" id="5_ore"]
 [ext_resource type="PackedScene" path="res://BankChest.tscn" id="6_bank"]
 [ext_resource type="Script" path="res://BankPanel.cs" id="7_bankpanel"]
@@ -213,14 +213,27 @@ position = Vector2(1350, 100)
 [node name="TrainingDummy" parent="." instance=ExtResource("3_dummy")]
 position = Vector2(150, 76)
 
-[node name="Enemies" type="Node2D" parent="."]
+[node name="Gates" type="Node2D" parent="."]
 
-[node name="PlatformEnemy" parent="Enemies" instance=ExtResource("4_enemy")]
-position = Vector2(400, 24)
+[node name="WestGate" type="Area2D" parent="Gates"]
+position = Vector2(-1470, 100)
+script = ExtResource("4_gate")
+GateName = "west"
+TargetArea = "forest_edge"
+TargetGate = "east"
+Size = Vector2(60, 200)
+ArrivalOffset = Vector2(250, -30)
+GlowColor = Color(0.7, 1, 0.6, 0.3)
 
-[node name="GroundEnemy" parent="Enemies" instance=ExtResource("4_enemy")]
-position = Vector2(-800, 84)
-StartDirection = -1
+[node name="EastGate" type="Area2D" parent="Gates"]
+position = Vector2(1470, 100)
+script = ExtResource("4_gate")
+GateName = "east"
+TargetArea = "caves_entrance"
+TargetGate = "west"
+Size = Vector2(60, 200)
+ArrivalOffset = Vector2(-250, -30)
+GlowColor = Color(0.6, 0.85, 1, 0.3)
 
 [node name="BankChest" parent="." instance=ExtResource("6_bank")]
 position = Vector2(-1350, 100)
