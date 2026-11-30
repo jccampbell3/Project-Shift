@@ -355,4 +355,72 @@ public class SkillTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => skill.RemoveXp(-1));
     }
+
+    // --- Changed event (used by the HUD) ---
+
+    [Fact]
+    public void AddXp_WithoutLevelUp_FiresChangedOnce()
+    {
+        var skill = new Skill("Mining");
+        int changed = 0;
+        skill.Changed += () => changed++;
+
+        skill.AddXp(5);
+
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public void AddXp_SeveralLevels_FiresChangedOnceAfterEveryLevelUp()
+    {
+        var skill = new Skill("Mining");
+        var fired = new List<string>();
+        skill.LeveledUp += level => fired.Add($"level {level}");
+        skill.Changed += () => fired.Add($"changed at {skill.Level}");
+
+        skill.AddXp(XpCurve.TotalXpForLevel(4));
+
+        Assert.Equal(new[] { "level 2", "level 3", "level 4", "changed at 4" }, fired);
+    }
+
+    [Fact]
+    public void AddXp_ZeroOrAtCap_DoesNotFireChanged()
+    {
+        var skill = new Skill("Mining");
+        skill.AddXp(XpCurve.TotalXpForLevel(XpCurve.DefaultLevelCap));
+        int changed = 0;
+        skill.Changed += () => changed++;
+
+        skill.AddXp(0);
+        skill.AddXp(50);
+
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public void RemoveXp_FiresChangedOnlyWhenXpWasRemoved()
+    {
+        var skill = new Skill("Mining");
+        int changed = 0;
+        skill.Changed += () => changed++;
+
+        skill.RemoveXp(10);
+        skill.AddXp(20);
+        skill.RemoveXp(5);
+
+        Assert.Equal(2, changed);
+    }
+
+    [Fact]
+    public void UnlockCap_FiresChangedOnlyWhenTheCapRises()
+    {
+        var skill = new Skill("Mining");
+        int changed = 0;
+        skill.Changed += () => changed++;
+
+        skill.UnlockCap(XpCurve.DefaultLevelCap);
+        skill.UnlockCap(XpCurve.MaxLevel);
+
+        Assert.Equal(1, changed);
+    }
 }

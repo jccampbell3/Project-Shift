@@ -60,8 +60,27 @@ public partial class Player : CharacterBody2D
     /// <summary>
     /// True while a menu such as the bank is open. The player then stands still and ignores
     /// move, jump, attack and interact, so clicking a menu button doesn't also swing the sword.
+    /// The HUD hides while the player is busy, so it doesn't cover the menu.
     /// </summary>
-    public bool IsBusy { get; set; }
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set
+        {
+            if (_isBusy == value)
+            {
+                return;
+            }
+
+            _isBusy = value;
+            BusyChanged?.Invoke(value);
+        }
+    }
+
+    /// <summary>Fires when <see cref="IsBusy"/> changes, with the new value.</summary>
+    public event System.Action<bool>? BusyChanged;
+
+    private bool _isBusy;
 
     /// <summary>The weapon upgrade track bought in the hub shop. Stored in <see cref="GameState"/>.</summary>
     public UpgradeTrack Weapon => GameState.Instance.Weapon;
@@ -86,6 +105,24 @@ public partial class Player : CharacterBody2D
         _hitboxShape = GetNode<CollisionShape2D>("SwordPivot/Hitbox/CollisionShape2D");
 
         FitHitboxToSword();
+        BindHud();
+    }
+
+    /// <summary>
+    /// Connects the HUD child (in Player.tscn) to this player's health and the skills, inventory and
+    /// keep slots in <see cref="GameState"/>. The hub and every rift use this scene, so the HUD shows in both.
+    /// </summary>
+    private void BindHud()
+    {
+        Hud? hud = GetNodeOrNull<Hud>("HUD");
+        if (hud == null)
+        {
+            return;
+        }
+
+        hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
+        hud.Visible = !IsBusy;
+        BusyChanged += busy => hud.Visible = !busy;
     }
 
     public override void _PhysicsProcess(double delta)

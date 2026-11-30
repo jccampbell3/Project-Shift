@@ -228,4 +228,76 @@ public class HealthTests
 
         Assert.Equal(1, deaths);
     }
+
+    // --- Healed and Changed events (used by the HUD) ---
+
+    [Fact]
+    public void Heal_FiresHealedWithAmountActuallyGained_ThenChanged()
+    {
+        var health = new Health(100);
+        health.TakeDamage(10);
+        var fired = new List<string>();
+        health.Healed += amount => fired.Add($"healed {amount}");
+        health.Changed += () => fired.Add("changed");
+
+        health.Heal(25);
+
+        Assert.Equal(new[] { "healed 10", "changed" }, fired);
+        Assert.Equal(100, health.CurrentHealth);
+    }
+
+    [Fact]
+    public void Heal_AtFullHealth_FiresNothing()
+    {
+        var health = new Health(100);
+        int events = 0;
+        health.Healed += _ => events++;
+        health.Changed += () => events++;
+
+        health.Heal(20);
+
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
+    public void Heal_WhenDead_FiresNothing()
+    {
+        var health = new Health(10);
+        health.TakeDamage(10);
+        int events = 0;
+        health.Healed += _ => events++;
+        health.Changed += () => events++;
+
+        health.Heal(5);
+
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
+    public void TakeDamage_FiresChangedAfterDamaged_AndBeforeDied()
+    {
+        var health = new Health(10);
+        var fired = new List<string>();
+        health.Damaged += _ => fired.Add("damaged");
+        health.Changed += () => fired.Add("changed");
+        health.Died += () => fired.Add("died");
+
+        health.TakeDamage(10);
+
+        Assert.Equal(new[] { "damaged", "changed", "died" }, fired);
+    }
+
+    [Fact]
+    public void TakeDamage_ZeroOrWhenDead_DoesNotFireChanged()
+    {
+        var health = new Health(10);
+        int changed = 0;
+        health.Changed += () => changed++;
+
+        health.TakeDamage(0);
+        health.TakeDamage(10);
+        health.TakeDamage(5);
+
+        Assert.Equal(1, changed);
+    }
 }

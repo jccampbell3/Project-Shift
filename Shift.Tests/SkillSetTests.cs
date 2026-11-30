@@ -111,4 +111,23 @@ public class SkillSetTests
 
         Assert.Equal(new[] { "Melee", "Mining" }, skills.Select(s => s.Name).OrderBy(n => n));
     }
+
+    // --- SkillChanged event (used by the HUD) ---
+
+    [Fact]
+    public void SkillChanged_FiresWithTheSkillWhoseXpChanged()
+    {
+        var skills = new SkillSet();
+        var mining = new Skill("Mining");
+        var combat = new Skill("Combat");
+        skills.Add(mining);
+        skills.Add(combat);
+        var changed = new List<string>();
+        skills.SkillChanged += skill => changed.Add(skill.Name);
+
+        skills.AddXp("Combat", 3);
+        mining.AddXp(1);
+
+        Assert.Equal(new[] { "Combat", "Mining" }, changed);
+    }
 }

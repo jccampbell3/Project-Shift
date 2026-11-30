@@ -21,6 +21,12 @@ public partial class HealthComponent : Node
     /// <summary>Fires once, when health first reaches 0.</summary>
     public event Action? Died;
 
+    /// <summary>
+    /// Fires after <see cref="Reset"/> or <see cref="Attach"/> swaps in a new health pool, with the new pool.
+    /// Anything that listens to <see cref="Shift.Core.Health"/> directly, such as the HUD, should move to it.
+    /// </summary>
+    public event Action<Health>? HealthReplaced;
+
     public override void _Ready() => Reset();
 
     /// <summary>Refills health by starting a fresh pool. Listeners on this component keep working.</summary>
@@ -38,6 +44,7 @@ public partial class HealthComponent : Node
         Health = health;
         Health.Damaged += amount => Damaged?.Invoke(amount);
         Health.Died += () => Died?.Invoke();
+        HealthReplaced?.Invoke(health);
     }
 
     /// <summary>Returns the HealthComponent on <paramref name="node"/>, or null if it has none.</summary>
