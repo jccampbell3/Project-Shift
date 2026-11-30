@@ -1,0 +1,89 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Rooms/RiftRoom.cs" id="1_room"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1800x64"]
+size = Vector2(1800, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_200x24"]
+size = Vector2(200, 24)
+
+[node name="BossArena" type="Node2D"]
+script = ExtResource("1_room")
+RoomId = "boss_arena"
+EntryHeight = 0
+ExitHeight = 0
+Width = 1800
+Tags = PackedStringArray("boss")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -1
+offset_top = -600.0
+offset_right = 1800.0
+offset_bottom = 164.0
+mouse_filter = 2
+color = Color(0.4, 0.15, 0.2, 0.25)
+
+[node name="RoomLabel" type="Label" parent="."]
+offset_left = 16.0
+offset_top = -560.0
+offset_right = 416.0
+offset_bottom = -536.0
+text = "Boss (placeholder)"
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Floor1" type="StaticBody2D" parent="World"]
+position = Vector2(900, 132)
+
+[node name="Shape" type="CollisionShape2D" parent="World/Floor1"]
+shape = SubResource("RectangleShape2D_1800x64")
+
+[node name="Visual" type="ColorRect" parent="World/Floor1"]
+offset_left = -900
+offset_top = -32
+offset_right = 900
+offset_bottom = 32
+mouse_filter = 2
+color = Color(0.5, 0.25, 0.3, 1.0)
+
+[node name="Platform1" type="StaticBody2D" parent="World"]
+position = Vector2(600, 32)
+
+[node name="Shape" type="CollisionShape2D" parent="World/Platform1"]
+shape = SubResource("RectangleShape2D_200x24")
+
+[node name="Visual" type="ColorRect" parent="World/Platform1"]
+offset_left = -100
+offset_top = -12
+offset_right = 100
+offset_bottom = 12
+mouse_filter = 2
+color = Color(0.65, 0.4, 0.45, 1.0)
+
+[node name="Platform2" type="StaticBody2D" parent="World"]
+position = Vector2(1200, 32)
+
+[node name="Shape" type="CollisionShape2D" parent="World/Platform2"]
+shape = SubResource("RectangleShape2D_200x24")
+
+[node name="Visual" type="ColorRect" parent="World/Platform2"]
+offset_left = -100
+offset_top = -12
+offset_right = 100
+offset_bottom = 12
+mouse_filter = 2
+color = Color(0.65, 0.4, 0.45, 1.0)
+
+[node name="EnemySpawns" type="Node2D" parent="."]
+
+[node name="Enemy1" type="Marker2D" parent="EnemySpawns"]
+position = Vector2(400, 84)
+
+[node name="Enemy2" type="Marker2D" parent="EnemySpawns"]
+position = Vector2(900, 84)
+
+[node name="Enemy3" type="Marker2D" parent="EnemySpawns"]
+position = Vector2(1400, 84)
+
+[node name="ResourceSpawns" type="Node2D" parent="."]
