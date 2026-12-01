@@ -321,36 +321,39 @@ public class SpecialRiftsTests
         new("shrine_high", 1, 1, RoomTags.Exit),
     };
 
+    // The special rift's settings in World/SpecialRift.tscn: no boss, no branches, never turns.
+    private static BranchingRiftGenerator SpecialGenerator(IEnumerable<RoomDefinition> pool) =>
+        new(pool, SpecialRifts.MinMiddleRooms, SpecialRifts.MaxMiddleRooms, includeBoss: false, minBranches: 0, maxBranches: 0, turnChance: 0f);
+
     [Fact]
     public void Generator_WithoutBoss_NeedsNoBossRoomInThePool()
     {
-        var generator = new RiftGenerator(Pool(), SpecialRifts.MinMiddleRooms, SpecialRifts.MaxMiddleRooms, includeBoss: false);
-
-        Assert.False(generator.IncludesBoss);
+        Assert.False(SpecialGenerator(Pool()).IncludesBoss);
     }
 
     [Fact]
     public void Generator_WithBoss_StillNeedsABossRoom()
     {
-        Assert.Throws<ArgumentException>(() => new RiftGenerator(Pool()));
+        Assert.Throws<ArgumentException>(() => new BranchingRiftGenerator(Pool()));
     }
 
     [Fact]
-    public void Generator_WithoutBoss_BuildsStartMiddlesAndOneExit()
+    public void Generator_WithoutBoss_BuildsAStraightLineOfStartMiddlesAndOneExit()
     {
-        var generator = new RiftGenerator(Pool(), SpecialRifts.MinMiddleRooms, SpecialRifts.MaxMiddleRooms, includeBoss: false);
+        BranchingRiftGenerator generator = SpecialGenerator(Pool());
 
         for (int seed = 0; seed < 200; seed++)
         {
-            RiftLayout layout = generator.Generate(seed);
+            GridRiftLayout layout = generator.Generate(seed);
 
-            Assert.True(layout.Rooms[0].HasTag(RoomTags.Start));
-            Assert.True(layout.Rooms[^1].HasTag(RoomTags.Exit));
-            Assert.InRange(layout.MiddleRoomCount, SpecialRifts.MinMiddleRooms, SpecialRifts.MaxMiddleRooms);
-            Assert.Equal(layout.MiddleRoomCount + 2, layout.Rooms.Count);
+            Assert.Empty(GridRiftLayoutValidator.Validate(layout));
+            Assert.True(layout.Rooms[0].Room.HasTag(RoomTags.Start));
+            Assert.True(layout.Rooms[layout.FinalExitIndex].Room.HasTag(RoomTags.Exit));
+            Assert.InRange(layout.Rooms.Count(r => r.Role == CellRole.Middle), SpecialRifts.MinMiddleRooms, SpecialRifts.MaxMiddleRooms);
+            Assert.All(layout.Rooms, r => Assert.Equal(0, r.Cell.Y));
+            Assert.Equal(0, layout.BranchCount);
             Assert.False(layout.HasBoss);
             Assert.Equal(-1, layout.BossIndex);
-            Assert.Empty(RiftLayoutValidator.ValidateWithoutBoss(layout.Rooms));
         }
     }
 
@@ -359,11 +362,11 @@ public class SpecialRiftsTests
     {
         List<RoomDefinition> pool = Pool();
         pool.Add(new RoomDefinition("boss_arena", 0, 0, RoomTags.Boss, RoomTags.Middle, RoomTags.Exit));
-        var generator = new RiftGenerator(pool, 2, 3, includeBoss: false);
+        BranchingRiftGenerator generator = SpecialGenerator(pool);
 
         for (int seed = 0; seed < 200; seed++)
         {
-            Assert.DoesNotContain(generator.Generate(seed).Rooms, r => r.HasTag(RoomTags.Boss));
+            Assert.DoesNotContain(generator.Generate(seed).Rooms, r => r.Room.HasTag(RoomTags.Boss));
         }
     }
 
@@ -372,54 +375,13 @@ public class SpecialRiftsTests
     {
         List<RoomDefinition> pool = Pool();
         pool.Add(new RoomDefinition("boss_arena", 0, 0, RoomTags.Boss));
-        var generator = new RiftGenerator(pool);
+        var generator = new BranchingRiftGenerator(pool, minBranches: 0, maxBranches: 0, turnChance: 0f);
 
-        RiftLayout layout = generator.Generate(3);
+        GridRiftLayout layout = generator.Generate(3);
 
         Assert.True(generator.IncludesBoss);
         Assert.True(layout.HasBoss);
-        Assert.Equal(layout.Rooms.Count - 2, layout.BossIndex);
-        Assert.Empty(RiftLayoutValidator.Validate(layout.Rooms));
-    }
-
-    [Fact]
-    public void ValidateWithoutBoss_CatchesEveryRuleBroken()
-    {
-        var rooms = new[]
-        {
-            new RoomDefinition("exit_first", 0, 0, RoomTags.Exit),
-            new RoomDefinition("boss", 0, 1, RoomTags.Boss),
-            new RoomDefinition("start_last", 0, 0, RoomTags.Start),
-        };
-
-        IReadOnlyList<string> problems = RiftLayoutValidator.ValidateWithoutBoss(rooms);
-
-        Assert.Contains(problems, p => p.Contains("not a start room"));
-        Assert.Contains(problems, p => p.Contains("should be a middle room"));
-        Assert.Contains(problems, p => p.Contains("not an exit room"));
-        Assert.Contains(problems, p => p.Contains("boss room"));
-        Assert.Contains(problems, p => p.Contains("exits at height 1"));
-        Assert.False(RiftLayoutValidator.IsValidWithoutBoss(rooms));
-    }
-
-    [Fact]
-    public void ValidateWithoutBoss_TooFewRooms_IsAProblem()
-    {
-        var rooms = new[] { new RoomDefinition("start", 0, 0, RoomTags.Start) };
-
-        Assert.Single(RiftLayoutValidator.ValidateWithoutBoss(rooms));
-    }
-
-    [Fact]
-    public void ValidateWithoutBoss_StartAndExit_IsValid()
-    {
-        var rooms = new[]
-        {
-            new RoomDefinition("start", 0, 0, RoomTags.Start),
-            new RoomDefinition("shrine", 0, 0, RoomTags.Exit),
-        };
-
-        Assert.True(RiftLayoutValidator.IsValidWithoutBoss(rooms));
+        Assert.Empty(GridRiftLayoutValidator.Validate(layout));
     }
 }
 

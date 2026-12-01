@@ -17,6 +17,9 @@ RewardScene = ExtResource("8_reward")
 IncludeBoss = false
 MinMiddleRooms = 2
 MaxMiddleRooms = 3
+MinBranches = 0
+MaxBranches = 0
+TurnChance = 0.0
 EnemyFillChance = 0.35
 ResourceFillChance = 0.75
 

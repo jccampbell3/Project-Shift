@@ -75,7 +75,7 @@ public sealed class SpawnTable
 /// points but none were picked by chance, one of them is filled anyway, so a rift with enemy
 /// markers always has at least one enemy and one with resource markers always has a resource.
 /// The filler uses its own random numbers (made from the seed), so it does not change the room
-/// layout that <see cref="RiftGenerator"/> makes from the same seed.
+/// layout that <see cref="BranchingRiftGenerator"/> makes from the same seed.
 /// </remarks>
 public sealed class SpawnFiller
 {
