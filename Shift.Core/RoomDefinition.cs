@@ -17,6 +17,9 @@ public static class RoomTags
 
     /// <summary>The boss room.</summary>
     public const string Boss = "boss";
+
+    /// <summary>A room for the end of a side branch. Dead ends use a middle room when none is tagged side.</summary>
+    public const string Side = "side";
 }
 
 /// <summary>
@@ -75,6 +78,34 @@ public sealed class RoomDefinition
         EntryHeight = entryHeight;
         ExitHeight = exitHeight;
     }
+
+    /// <summary>
+    /// The sides this room can open onto in a grid rift (<see cref="BranchingRiftGenerator"/>). Left and right doors
+    /// are at <see cref="EntryHeight"/> and <see cref="ExitHeight"/>; up and down doors are the shaft in the middle of
+    /// the cell. A room can be used where it has at least the doors needed; the game seals the rest. Left and right by default.
+    /// </summary>
+    public DoorSides Doors
+    {
+        get => _doors;
+        init => _doors = value != DoorSides.None && (value & ~DoorSides.All) == 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(Doors), value, "A room needs at least one door, and only the four sides are allowed.");
+    }
+
+    /// <summary>How many grid cells wide the room is (the boss arena is 2). 1 by default.</summary>
+    public int WidthCells
+    {
+        get => _widthCells;
+        init => _widthCells = value >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(WidthCells), value, "A room is at least one cell wide.");
+    }
+
+    private readonly DoorSides _doors = DoorSides.Left | DoorSides.Right;
+    private readonly int _widthCells = 1;
+
+    /// <summary>True when the room has every door in <paramref name="needed"/>.</summary>
+    public bool HasDoors(DoorSides needed) => (Doors & needed) == needed;
 
     /// <summary>The room's unique key.</summary>
     public string Id { get; }

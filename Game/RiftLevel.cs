@@ -4,14 +4,15 @@ using Godot;
 using Shift.Core;
 
 /// <summary>
-/// A rift level built when it loads. It picks a seed, asks <see cref="RiftGenerator"/> for a room
-/// order, lines the room scenes up with <see cref="RoomPlacer"/>, then fills the rooms' spawn markers
-/// with enemies and ore using <see cref="SpawnFiller"/>. The same seed always builds the same rift.
+/// A rift level built when it loads. It picks a seed, asks <see cref="BranchingRiftGenerator"/> for a grid layout
+/// (a main path that can turn up and down, plus side branches), places each room scene in its grid cell, seals the
+/// doors each room doesn't use, then fills the rooms' spawn markers with enemies and ore using <see cref="SpawnFiller"/>.
+/// The same seed always builds the same rift.
 /// </summary>
 /// <remarks>
-/// The rooms come from <see cref="RoomScenes"/>; each one is a <see cref="RiftRoom"/> scene. Walls are
-/// added at both ends of the rift and a kill zone runs under all of it, which sends a falling player
-/// back to the start. Rift exits are placed in the exit rooms before and after the boss.
+/// The rooms come from <see cref="RoomScenes"/>; each one is a <see cref="RiftRoom"/> scene. Each room walls off its
+/// own unused doors, rows are joined by climbable shafts, and pits and a kill zone under everything send a falling
+/// player back to the start. Rift exits are placed in the exit rooms before and after the boss.
 /// The mini-boss appears in the boss room. The exit before it is always open, so the player can
 /// leave with their loot without a fight; the exit after it stays locked until the boss is defeated.
 /// A special rift turns <see cref="IncludeBoss"/> off: it has no boss, one exit, and a reward shrine
@@ -25,12 +26,11 @@ public partial class RiftLevel : Node2D
     /// <summary>The content ID for a copper ore node in spawn tables.</summary>
     public const string CopperOreId = "copper_ore";
 
-    private const float WallThickness = 64f;
-
     // Extra space kept around the boss when checking its spawn spot, in pixels.
     private const float BossSpawnMargin = 16f;
-    private const float WallHeight = 1600f;
-    private const float KillZoneY = 800f;
+
+    // How far below the lowest row the kill zone sits, in pixels.
+    private const float KillZoneDrop = 400f;
 
     private Player _player = null!;
     private Vector2 _spawnPosition;
@@ -57,10 +57,19 @@ public partial class RiftLevel : Node2D
     [Export] public bool IncludeBoss { get; set; } = true;
 
     /// <summary>The fewest middle rooms this rift can have.</summary>
-    [Export] public int MinMiddleRooms { get; set; } = RiftGenerator.DefaultMinMiddleRooms;
+    [Export] public int MinMiddleRooms { get; set; } = BranchingRiftGenerator.DefaultMinMiddleRooms;
 
     /// <summary>The most middle rooms this rift can have.</summary>
-    [Export] public int MaxMiddleRooms { get; set; } = RiftGenerator.DefaultMaxMiddleRooms;
+    [Export] public int MaxMiddleRooms { get; set; } = BranchingRiftGenerator.DefaultMaxMiddleRooms;
+
+    /// <summary>The fewest side branches (each ending in a dead end). 0 for a special rift.</summary>
+    [Export] public int MinBranches { get; set; } = BranchingRiftGenerator.DefaultMinBranches;
+
+    /// <summary>The most side branches.</summary>
+    [Export] public int MaxBranches { get; set; } = BranchingRiftGenerator.DefaultMaxBranches;
+
+    /// <summary>The chance (0 to 1) that each step of the main path turns up or down. 0 keeps the rift on one row.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] public float TurnChance { get; set; } = BranchingRiftGenerator.DefaultTurnChance;
 
     /// <summary>When true a new random seed is picked each visit. Turn off to replay <see cref="Seed"/>.</summary>
     [Export] public bool RandomSeed { get; set; } = true;
@@ -74,11 +83,11 @@ public partial class RiftLevel : Node2D
     /// <summary>The chance (0 to 1) that a resource marker gets an ore node.</summary>
     [Export(PropertyHint.Range, "0,1,0.05")] public double ResourceFillChance { get; set; } = 0.5;
 
-    /// <summary>The rooms that were placed, from left to right.</summary>
+    /// <summary>The rooms that were placed, in the same order as <see cref="GridRiftLayout.Rooms"/> (main path first).</summary>
     public IReadOnlyList<RiftRoom> PlacedRooms { get; private set; } = System.Array.Empty<RiftRoom>();
 
-    /// <summary>The room order that was generated.</summary>
-    public RiftLayout? Layout { get; private set; }
+    /// <summary>The grid layout that was generated.</summary>
+    public GridRiftLayout? Layout { get; private set; }
 
     /// <summary>The exit before the boss room. Always open.</summary>
     public RiftExit? ExitBeforeBoss { get; private set; }
@@ -126,37 +135,43 @@ public partial class RiftLevel : Node2D
     {
         // Read each room scene's settings once, keyed by room ID.
         var scenesById = new Dictionary<string, PackedScene>();
-        var widthsById = new Dictionary<string, int>();
         var definitions = new List<RoomDefinition>();
         foreach (PackedScene scene in RoomScenes)
         {
             RiftRoom sample = scene.Instantiate<RiftRoom>();
             RoomDefinition definition = sample.ToDefinition();
             scenesById[definition.Id] = scene;
-            widthsById[definition.Id] = sample.Width;
             definitions.Add(definition);
             sample.Free();
         }
 
-        Layout = new RiftGenerator(definitions, MinMiddleRooms, MaxMiddleRooms, IncludeBoss).Generate(seed);
-        IReadOnlyList<RoomPlacement> placements = RoomPlacer.Place(Layout, room => widthsById[room.Id]);
-        GD.Print($"Rift seed {seed}: {Layout}");
+        var generator = new BranchingRiftGenerator(definitions, MinMiddleRooms, MaxMiddleRooms, IncludeBoss,
+            MinBranches, MaxBranches, TurnChance);
+        Layout = generator.Generate(seed);
+        GD.Print($"Rift seed {seed}: {Layout}\n{Layout.ToMap()}");
 
-        // Place the rooms side by side.
+        // Put each room in its grid cell, then seal the doors it doesn't use.
         Node2D roomsParent = GetNode<Node2D>("Rooms");
         var rooms = new List<RiftRoom>();
-        foreach (RoomPlacement placement in placements)
+        for (int i = 0; i < Layout.Rooms.Count; i++)
         {
-            RiftRoom room = scenesById[placement.Room.Id].Instantiate<RiftRoom>();
-            room.Name = $"{placement.Index:00}_{placement.Room.Id}";
-            room.Position = new Vector2(placement.X, 0);
+            GridRoom placed = Layout.Rooms[i];
+            RiftRoom room = scenesById[placed.Room.Id].Instantiate<RiftRoom>();
+            room.Name = $"{i:00}_{placed.Role}_{placed.Room.Id}";
+            room.Position = RiftRoom.CellPosition(placed.Cell);
             roomsParent.AddChild(room);
+            room.ApplyDoors(placed.OpenDoors);
+            foreach (Area2D pit in room.Pits)
+            {
+                pit.BodyEntered += OnKillZoneBodyEntered;
+            }
+
             rooms.Add(room);
         }
 
         PlacedRooms = rooms;
         _spawnPosition = rooms[0].PlayerSpawn?.GlobalPosition ?? new Vector2(150, RiftRoom.GroundY - 30);
-        AddBounds(placements[0].X, placements[^1].Right);
+        PlaceKillZone(Layout);
         AddExits(rooms);
         if (IncludeBoss)
         {
@@ -164,7 +179,7 @@ public partial class RiftLevel : Node2D
         }
         else
         {
-            AddRewardShrine(rooms[^1]);
+            AddRewardShrine(rooms[Layout.FinalExitIndex]);
         }
 
         FillSpawns(seed, rooms);
@@ -336,8 +351,8 @@ public partial class RiftLevel : Node2D
     }
 
     /// <summary>
-    /// Puts a rift exit at the ExitPoint marker of every exit room: the one just before the boss
-    /// and the one just after it, so the player can leave early or after beating the boss room.
+    /// Puts a rift exit at the ExitPoint of the exit room before the boss (always open) and of the final room
+    /// (locked until the boss is beaten). A rift without a boss has only the final exit.
     /// </summary>
     private void AddExits(IReadOnlyList<RiftRoom> rooms)
     {
@@ -348,74 +363,41 @@ public partial class RiftLevel : Node2D
         }
 
         Node2D exitsParent = GetNode<Node2D>("Exits");
-        int bossIndex = Layout!.BossIndex;
-        for (int i = 0; i < rooms.Count; i++)
+        FinalExit = AddExit(rooms[Layout!.FinalExitIndex], Layout.HasBoss ? "ExitAfterBoss" : "Exit");
+        if (Layout.HasBoss)
         {
-            if (rooms[i].ExitPoint is not Marker2D point)
+            ExitAfterBoss = FinalExit;
+            ExitBeforeBoss = AddExit(rooms[Layout.ExitBeforeBossIndex], "ExitBeforeBoss");
+        }
+
+        RiftExit? AddExit(RiftRoom room, string name)
+        {
+            if (room.ExitPoint is not Marker2D point)
             {
-                continue;
+                GD.PushWarning($"Exit room '{room.RoomId}' has no ExitPoint marker.");
+                return null;
             }
 
             RiftExit exit = ExitScene.Instantiate<RiftExit>();
+            exit.Name = name;
             exit.Position = point.GlobalPosition;
-            FinalExit = exit;
-            if (!Layout.HasBoss)
-            {
-                exit.Name = "Exit";
-                exitsParent.AddChild(exit);
-                continue;
-            }
-
-            bool beforeBoss = i < bossIndex;
-            exit.Name = beforeBoss ? "ExitBeforeBoss" : "ExitAfterBoss";
             exitsParent.AddChild(exit);
-
-            if (beforeBoss)
-            {
-                ExitBeforeBoss = exit;
-            }
-            else
-            {
-                ExitAfterBoss = exit;
-            }
+            return exit;
         }
     }
 
-    /// <summary>Adds a wall at each end of the rift and stretches the kill zone under all of it.</summary>
-    private void AddBounds(float left, float right)
+    /// <summary>Stretches the kill zone under the whole grid, below the lowest row.</summary>
+    private void PlaceKillZone(GridRiftLayout layout)
     {
-        Node2D bounds = GetNode<Node2D>("Bounds");
-        AddWall(bounds, "WallLeft", left - (WallThickness / 2));
-        AddWall(bounds, "WallRight", right + (WallThickness / 2));
-
+        var (minX, maxX, _, maxY) = layout.Bounds;
+        float left = minX * RiftRoom.CellWidth;
+        float right = (maxX + 1) * RiftRoom.CellWidth;
         Area2D killZone = GetNode<Area2D>("KillZone");
-        killZone.Position = new Vector2((left + right) / 2, KillZoneY);
+        killZone.Position = new Vector2((left + right) / 2, (maxY * RiftRoom.CellHeight) + RiftRoom.CellBottom + KillZoneDrop);
         killZone.GetNode<CollisionShape2D>("Shape").Shape = new RectangleShape2D
         {
             Size = new Vector2(right - left + 2000, 200),
         };
-    }
-
-    // The same ruins block the room floors use, so the end walls match the rooms.
-    private static readonly Texture2D WallTexture = GD.Load<Texture2D>("res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png");
-
-    private static void AddWall(Node2D parent, string name, float x)
-    {
-        var wall = new StaticBody2D { Name = name, Position = new Vector2(x, RiftRoom.GroundY - (WallHeight / 2) + 64) };
-        wall.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(WallThickness, WallHeight) } });
-        wall.AddChild(new TextureRect
-        {
-            OffsetLeft = -WallThickness / 2,
-            OffsetTop = -WallHeight / 2,
-            OffsetRight = WallThickness / 2,
-            OffsetBottom = WallHeight / 2,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            Texture = WallTexture,
-            TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Tile,
-        });
-        parent.AddChild(wall);
     }
 
     private void OnKillZoneBodyEntered(Node2D body)
