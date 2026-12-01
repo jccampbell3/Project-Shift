@@ -43,8 +43,9 @@ dotnet test
 | H | Teleport home to the hub (1.5 s channel, 5 min cooldown, not in rifts) |
 | Left mouse click | Attack (aims at the mouse) |
 | Right mouse click | Ranged shot (aims at the mouse, 0.5 s cooldown) |
-| E | Interact (mine ore, open or close the bank, enter or leave a rift, choose a power-up at a special rift shrine) |
-| Esc | Close the bank |
+| E | Interact (mine ore, open or close the bank, the shop or the workbench, enter or leave a rift, choose a power-up at a special rift shrine) |
+| Q | Use your best healing item (Glowcap Tonic, then Healing Salve) |
+| Esc | Close the bank, shop or workbench |
 
 ## The World
 
@@ -87,3 +88,4 @@ Each area is a text map in `Shift.Core/World/Maps/`, one character per 32 px cel
 - Removed the 500 test coins: a new game (no save file) now starts with an empty inventory, so coins are earned by playing, and loading a save is unchanged; the starting coins now live in Core `NewGame` (0) with unit tests; also fixed `AreaMapTests.Parse_HandlesWindowsLineEndings`, which failed when Git checked the test file out with Windows line endings (2 new tests).
 - Added special rifts with power-ups (#25): each time an area loads, each rift has a 10% chance to turn into a gold special rift (never once every power-up is maxed); a special rift is 2-3 calmer gold room chunks with no boss (`Game/Rooms/Special`, `World/SpecialRift.tscn`) and ends at a power-up shrine where E opens a picker for +10 max health, +3% move speed or +2 melee damage (up to 10 of each); the exit stays locked until you choose; power-ups are permanent, kept on death and saved (save version 3, older saves still load). Core `PowerUps` and `SpecialRifts`, a no-boss option for `RiftGenerator`/`RiftLayout`/`RiftLayoutValidator`, and unit tests.
 - Added ranged combat (#27): right click fires a projectile at the mouse (6 damage, 700 px/s, 0.8 s lifetime, 0.5 s cooldown) that is removed when it hits an enemy, a wall or runs out of time, passes up through one-way platforms, and gives the same Combat XP as a sword hit (hit XP plus kill XP; the training dummy gives none); Combat level scales it like melee; a new Ranged shop track (Slingshot, then Hunting Bow +3, Copper Bow +7 and Rift Bow +12) that is saved and kept on death; the HUD shows the shot cooldown; Core `RangedStats`, `RangedAttack`, `Projectile` and `RangedTiers` with 55 unit tests.
+- Added skill milestones and crafting (#26, #29): a Workbench in the hub (E) crafts from carried items; the Healing Salve (3 Herb + 1 Wood, heals 25) is known from the start, and reaching level 5 in a skill unlocks one recipe once, with a HUD message: Foraging 5 Glowcap Tonic (heals 60), Mining 5 Iron Pickaxe (mining 25% faster), Combat 5 Whetstone (+2 melee and ranged damage) and Agility 5 Rift Boots (dash cooldown 25% shorter); Q uses the best healing item; crafted gear and milestones are permanent, kept on death and saved (save version 4, older saves still load); Core `Milestones`, `CraftedGear`, `Consumables`, `Recipes` and `Workbench` with 42 unit tests.

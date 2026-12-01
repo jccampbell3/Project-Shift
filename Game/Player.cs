@@ -150,19 +150,26 @@ public partial class Player : CharacterBody2D
     /// <summary>Gather speed multiplier from the current tools (1 = starting tools).</summary>
     public float ToolSpeed => ToolTiers.SpeedFor(Tools);
 
-    /// <summary>
-    /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus and
-    /// the Damage power-ups, then scaled by Combat level.
-    /// </summary>
-    public int MeleeDamage =>
-        Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus + PowerUps.BonusDamage)).Damage;
+    /// <summary>Permanent gear crafted at the workbench, stored in <see cref="GameState"/>.</summary>
+    public CraftedGear CraftedGear => GameState.Instance.CraftedGear;
+
+    /// <summary>Gather speed for a node of this skill: the tools, times the Iron Pickaxe's bonus when mining.</summary>
+    public float GatherSpeedFor(string skillName) =>
+        skillName == MiningSkill.SkillName ? ToolSpeed * CraftedGear.MiningSpeedMultiplier : ToolSpeed;
 
     /// <summary>
-    /// The damage one ranged shot deals right now: the base shot damage plus the ranged weapon tier's bonus,
-    /// then scaled by Combat level. Damage power-ups are melee only.
+    /// The damage one sword hit deals right now: the base melee damage plus the weapon tier's bonus and
+    /// the Damage power-ups and the crafted Whetstone, then scaled by Combat level.
+    /// </summary>
+    public int MeleeDamage =>
+        Combat.ScaleMelee(Melee.Stats.WithBonusDamage(Weapon.CurrentBonus + PowerUps.BonusDamage + CraftedGear.BonusDamage)).Damage;
+
+    /// <summary>
+    /// The damage one ranged shot deals right now: the base shot damage plus the ranged weapon tier's bonus and
+    /// the crafted Whetstone, then scaled by Combat level. Damage power-ups are melee only.
     /// </summary>
     public int RangedDamage =>
-        Combat.ScaleRanged(Ranged.Stats.WithBonusDamage(RangedWeapon.CurrentBonus)).Damage;
+        Combat.ScaleRanged(Ranged.Stats.WithBonusDamage(RangedWeapon.CurrentBonus + CraftedGear.BonusDamage)).Damage;
 
     /// <summary>
     /// How fast the player runs right now: the base run speed scaled by Agility level (up to its cap),
@@ -179,6 +186,9 @@ public partial class Player : CharacterBody2D
         ApplyArmor();
         Armor.Changed += ApplyArmor;
         PowerUps.Changed += ApplyArmor;
+        ApplyCraftedGear();
+        CraftedGear.Changed += ApplyCraftedGear;
+        GameState.Instance.MilestoneUnlocked += OnMilestoneUnlocked;
         _swordPivot = GetNode<Node2D>("SwordPivot");
         _sword = GetNode<ColorRect>("SwordPivot/Sword");
         _hitbox = GetNode<Area2D>("SwordPivot/Hitbox");
@@ -194,6 +204,8 @@ public partial class Player : CharacterBody2D
         // GameState outlives this node, so stop listening when the scene is freed.
         Armor.Changed -= ApplyArmor;
         PowerUps.Changed -= ApplyArmor;
+        CraftedGear.Changed -= ApplyCraftedGear;
+        GameState.Instance.MilestoneUnlocked -= OnMilestoneUnlocked;
 
         // Leaving the scene (a gate, a rift, a death) stops a channel that hasn't finished.
         HubTeleport.Cancel();
@@ -208,6 +220,31 @@ public partial class Player : CharacterBody2D
         int maxHealth = ArmorTiers.MaxHealthFor(Armor, BaseMaxHealth) + PowerUps.BonusMaxHealth;
         Health.MaxHealth = maxHealth;
         Health.Health.SetMaxHealth(maxHealth);
+    }
+
+    /// <summary>Applies crafted gear that changes the player's own abilities (the Rift Boots' shorter dash cooldown).</summary>
+    private void ApplyCraftedGear() => Dash.CooldownMultiplier = CraftedGear.DashCooldownMultiplier;
+
+    private void OnMilestoneUnlocked(Milestone milestone) =>
+        _hud?.ShowToast($"{milestone.Requirement} reached! New recipe: {GameState.RecipeName(milestone.RecipeId)}");
+
+    /// <summary>
+    /// Uses the strongest healing item carried (Q): a Glowcap Tonic before a Healing Salve.
+    /// Returns the item used, or null when health is full or there is nothing to use.
+    /// </summary>
+    public Item? TryUseHealingItem()
+    {
+        Item? used = Consumables.TryUseBestHealing(Inventory, Health.Health);
+        if (used != null)
+        {
+            _hud?.ShowToast($"Used {used.Name} (+{Consumables.HealAmount(used)} health)");
+        }
+        else if (Consumables.BestHealing(Inventory) == null)
+        {
+            _hud?.ShowToast("No healing items. Craft them at the workbench");
+        }
+
+        return used;
     }
 
     /// <summary>
@@ -338,6 +375,11 @@ public partial class Player : CharacterBody2D
             TryStartHubTeleport();
         }
 
+        if (!busy && Input.IsActionJustPressed("use_item"))
+        {
+            TryUseHealingItem();
+        }
+
         UpdateMelee(dt);
         UpdateRanged(dt);
         UpdateInvulnerability(dt);
@@ -431,7 +473,7 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Interacts with whatever is in range. A bank chest in range opens first, then a shop stall, then a rift is entered
+    /// Interacts with whatever is in range. A bank chest in range opens first, then a shop stall, then the workbench, then a rift is entered
     /// or a rift exit is used; otherwise the player starts gathering from the closest resource node, using the skill that node asks for.
     /// Returns the gather result, or null if nothing was gathered.
     /// </summary>
@@ -448,6 +490,13 @@ public partial class Player : CharacterBody2D
         if (stall != null)
         {
             stall.Open(Inventory);
+            return null;
+        }
+
+        WorkbenchStation? bench = FindInRange<WorkbenchStation>(WorkbenchStation.GroupName, b => b.PlayerInRange);
+        if (bench != null)
+        {
+            bench.Open(Inventory);
             return null;
         }
 
@@ -484,7 +533,7 @@ public partial class Player : CharacterBody2D
             return null;
         }
 
-        GatherStartResult result = node.TryStartGather(skill, Inventory, ToolSpeed);
+        GatherStartResult result = node.TryStartGather(skill, Inventory, GatherSpeedFor(skill.Name));
         switch (result)
         {
             case GatherStartResult.Started:

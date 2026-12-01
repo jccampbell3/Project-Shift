@@ -5,7 +5,7 @@ using Shift.Core;
 /// The hub overworld, the safe centre of the world. Places the player at the spawn point when the hub loads (or beside
 /// the rift they just came out of, or at the gate they walked in through), sends them back there if they ever fall into
 /// the kill zone below the map, and opens the bank screen when the player uses a bank chest and the shop screen when
-/// they use the shop stall. Gates at each end lead west to Whisperwood and east to the Echo Caves.
+/// they use the shop stall, and the crafting screen when they use the workbench. Gates at each end lead west to Whisperwood and east to the Echo Caves.
 /// The hub has no enemies, so nothing can kill the player here. The game auto-saves every time the hub loads.
 /// </summary>
 public partial class Hub : Node2D
@@ -14,6 +14,7 @@ public partial class Hub : Node2D
     private Marker2D _spawn = null!;
     private BankPanel _bankPanel = null!;
     private ShopPanel _shopPanel = null!;
+    private CraftingPanel _craftingPanel = null!;
 
     public override void _Ready()
     {
@@ -38,6 +39,16 @@ public partial class Hub : Node2D
             if (node is ShopStall stall)
             {
                 stall.Opened += inventory => _shopPanel.Open(stall.Shop, inventory, _player);
+            }
+        }
+
+        // Every workbench opens the same crafting screen.
+        _craftingPanel = GetNode<CraftingPanel>("CraftingPanel");
+        foreach (Node node in GetTree().GetNodesInGroup(WorkbenchStation.GroupName))
+        {
+            if (node is WorkbenchStation bench)
+            {
+                bench.Opened += inventory => _craftingPanel.Open(bench.Workbench, inventory, _player);
             }
         }
 
