@@ -10,7 +10,8 @@ public sealed record MiniBossStats
     public const int DefaultContactDamage = 15;
     public const int DefaultChargeDamage = 25;
     public const int DefaultSlamDamage = 30;
-    public const float DefaultChargeSpeed = 420f;
+    /// <summary>420 before the game feel pass, raised 7%.</summary>
+    public const float DefaultChargeSpeed = 449f;
     public const float DefaultWindupTime = 0.6f;
     public const float DefaultChargeTime = 1.2f;
     public const float DefaultJumpTime = 2.0f;

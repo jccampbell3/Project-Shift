@@ -12,9 +12,6 @@ public enum HubTeleportStart
     /// <summary>The teleport doesn't work inside a rift. Use a rift exit.</summary>
     InRift,
 
-    /// <summary>The player is already in the hub.</summary>
-    AlreadyInHub,
-
     /// <summary>A channel is already running.</summary>
     AlreadyChanneling,
 }
@@ -23,7 +20,9 @@ public enum HubTeleportStart
 /// The hub teleport: from anywhere in the overworld, hold still in a short channel and get sent back to the hub.
 /// Taking damage cancels the channel, so it can't be used to escape the middle of a fight. It has a long cooldown
 /// that starts when a teleport finishes, keeps counting everywhere (rifts included), and is saved.
-/// It doesn't work inside rifts. This class has no Godot references.
+/// It doesn't work inside rifts. In the hub it works as an unstuck: the same channel, but it ignores the
+/// cooldown and doesn't start one, and the game moves the player back to the hub spawn.
+/// This class has no Godot references.
 /// </summary>
 public sealed class HubTeleport
 {
@@ -58,6 +57,9 @@ public sealed class HubTeleport
     /// <summary>True when the cooldown is over.</summary>
     public bool IsReady => CooldownLeft <= 0f;
 
+    /// <summary>True when the current (or last finished) channel was started in the hub as an unstuck.</summary>
+    public bool IsUnstuck { get; private set; }
+
     /// <summary>True while a channel is running.</summary>
     public bool IsChanneling { get; private set; }
 
@@ -86,16 +88,13 @@ public sealed class HubTeleport
             return HubTeleportStart.InRift;
         }
 
-        if (inHub)
-        {
-            return HubTeleportStart.AlreadyInHub;
-        }
-
-        if (!IsReady)
+        // In the hub it's the unstuck: always allowed, even while the cooldown is running.
+        if (!inHub && !IsReady)
         {
             return HubTeleportStart.OnCooldown;
         }
 
+        IsUnstuck = inHub;
         IsChanneling = true;
         ChannelElapsed = 0f;
         return HubTeleportStart.Started;
@@ -103,7 +102,7 @@ public sealed class HubTeleport
 
     /// <summary>
     /// Moves the channel and the cooldown on by <paramref name="delta"/> seconds. Returns true on the update the
-    /// channel finishes; the cooldown starts then.
+    /// channel finishes; the cooldown starts then, unless it was an unstuck in the hub.
     /// </summary>
     public bool Update(float delta)
     {
@@ -127,7 +126,11 @@ public sealed class HubTeleport
 
         IsChanneling = false;
         ChannelElapsed = 0f;
-        CooldownLeft = Cooldown;
+        if (!IsUnstuck)
+        {
+            CooldownLeft = Cooldown;
+        }
+
         Completed?.Invoke();
         return true;
     }

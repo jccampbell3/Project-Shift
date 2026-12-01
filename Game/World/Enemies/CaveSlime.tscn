@@ -5,7 +5,7 @@
 [node name="CaveSlime" instance=ExtResource("1_base")]
 MaxHealth = 50
 ContactDamage = 15
-PatrolSpeed = 70.0
+PatrolSpeed = 75.0
 KillXp = 30
 
 [node name="Visual" parent="." index="1"]

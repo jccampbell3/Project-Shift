@@ -5,11 +5,12 @@ namespace Shift.Tests;
 public class DashTests
 {
     [Fact]
-    public void Defaults_Match160PixelsAnd08SecondCooldownWithOneAirDash()
+    public void Defaults_Match160PixelsAnd03SecondCooldownWithOneAirDash()
     {
         var dash = new Dash();
         Assert.Equal(160f, dash.Stats.Distance);
-        Assert.Equal(0.8f, dash.Stats.Cooldown);
+        Assert.Equal(0.3f, dash.Stats.Cooldown);
+        Assert.Equal(0.25f, dash.Stats.InvulnerableTime);
         Assert.Equal(1, dash.Stats.AirDashes);
         Assert.True(dash.IsReady);
     }
@@ -58,7 +59,7 @@ public class DashTests
         Assert.Equal(DashResult.Dashed, dash.TryStart(-1, 0, 1, onGround: true));
 
         Assert.Equal(new Offset2(-160, 0), dash.LastOffset);
-        Assert.Equal(0.8f, dash.CooldownLeft);
+        Assert.Equal(0.3f, dash.CooldownLeft);
         Assert.False(dash.IsReady);
         Assert.Equal(1, dashed);
     }
@@ -69,10 +70,10 @@ public class DashTests
         var dash = new Dash();
         dash.TryStart(1, 0, 1, onGround: true);
 
-        dash.Update(0.5f);
+        dash.Update(0.15f);
         Assert.Equal(DashResult.OnCooldown, dash.TryStart(1, 0, 1, onGround: true));
 
-        dash.Update(0.3f);
+        dash.Update(0.2f);
         Assert.Equal(DashResult.Dashed, dash.TryStart(1, 0, 1, onGround: true));
     }
 
@@ -104,7 +105,7 @@ public class DashTests
         var dash = new Dash();
         dash.TryStart(1, 0, 1, onGround: true);
         dash.Update(-5f);
-        Assert.Equal(0.8f, dash.CooldownLeft);
+        Assert.Equal(0.3f, dash.CooldownLeft);
         dash.Update(10f);
         Assert.Equal(0f, dash.CooldownLeft);
     }
@@ -115,5 +116,55 @@ public class DashTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new DashStats { Distance = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => new DashStats { Cooldown = -1 });
         Assert.Throws<ArgumentOutOfRangeException>(() => new DashStats { AirDashes = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DashStats { InvulnerableTime = -0.1f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DashStats { InvulnerableTime = float.NaN });
+    }
+
+    // ---- Invulnerable while dashing ----
+
+    [Fact]
+    public void NewDash_IsNotInvulnerable()
+    {
+        var dash = new Dash();
+        Assert.False(dash.IsInvulnerable);
+        Assert.Equal(0f, dash.InvulnerableLeft);
+    }
+
+    [Fact]
+    public void Dashing_MakesThePlayerInvulnerable_ForTheWindow()
+    {
+        var dash = new Dash();
+        dash.TryStart(1, 0, 1, onGround: true);
+
+        Assert.True(dash.IsInvulnerable);
+        dash.Update(0.2f);
+        Assert.True(dash.IsInvulnerable);
+        dash.Update(0.06f);
+        Assert.False(dash.IsInvulnerable);
+    }
+
+    [Fact]
+    public void FailedDash_DoesNotGiveInvulnerability()
+    {
+        var dash = new Dash(new DashStats { AirDashes = 0 });
+        Assert.Equal(DashResult.NoAirDashes, dash.TryStart(1, 0, 1, onGround: false));
+        Assert.False(dash.IsInvulnerable);
+    }
+
+    [Fact]
+    public void InvulnerableWindow_IsNotShortenedByRiftBoots()
+    {
+        var dash = new Dash { CooldownMultiplier = 0.75f };
+        dash.TryStart(1, 0, 1, onGround: true);
+        Assert.Equal(0.225f, dash.CooldownLeft, 4);
+        Assert.Equal(DashStats.DefaultInvulnerableTime, dash.InvulnerableLeft);
+    }
+
+    [Fact]
+    public void ZeroInvulnerableTime_GivesNoWindow()
+    {
+        var dash = new Dash(new DashStats { InvulnerableTime = 0f });
+        dash.TryStart(1, 0, 1, onGround: true);
+        Assert.False(dash.IsInvulnerable);
     }
 }

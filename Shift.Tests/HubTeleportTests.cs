@@ -31,12 +31,80 @@ public class HubTeleportTests
     }
 
     [Fact]
-    public void NotAllowed_InRifts_OrInTheHub()
+    public void NotAllowed_InRifts()
     {
         var teleport = new HubTeleport();
         Assert.Equal(HubTeleportStart.InRift, teleport.TryStart(inRift: true, inHub: false));
-        Assert.Equal(HubTeleportStart.AlreadyInHub, teleport.TryStart(inRift: false, inHub: true));
         Assert.False(teleport.IsChanneling);
+    }
+
+    // ---- In the hub: the unstuck ----
+
+    [Fact]
+    public void InTheHub_StartsAnUnstuckChannel()
+    {
+        var teleport = new HubTeleport();
+        Assert.Equal(HubTeleportStart.Started, teleport.TryStart(inRift: false, inHub: true));
+        Assert.True(teleport.IsChanneling);
+        Assert.True(teleport.IsUnstuck);
+    }
+
+    [Fact]
+    public void Unstuck_FinishesAfterTheChannel_WithoutStartingTheCooldown()
+    {
+        var teleport = new HubTeleport();
+        int completed = 0;
+        teleport.Completed += () => completed++;
+
+        teleport.TryStart(inRift: false, inHub: true);
+        Assert.True(teleport.Update(HubTeleport.DefaultChannelTime));
+
+        Assert.Equal(1, completed);
+        Assert.Equal(0f, teleport.CooldownLeft);
+        Assert.True(teleport.IsReady);
+    }
+
+    [Fact]
+    public void Unstuck_WorksWhileTheCooldownIsRunning_AndLeavesItAlone()
+    {
+        var teleport = new HubTeleport();
+        teleport.TryStart(inRift: false, inHub: false);
+        teleport.Update(HubTeleport.DefaultChannelTime);
+        teleport.Update(100f);
+        Assert.Equal(200f, teleport.CooldownLeft, 3);
+
+        Assert.Equal(HubTeleportStart.Started, teleport.TryStart(inRift: false, inHub: true));
+        teleport.Update(HubTeleport.DefaultChannelTime);
+
+        Assert.Equal(200f - HubTeleport.DefaultChannelTime, teleport.CooldownLeft, 3);
+    }
+
+    [Fact]
+    public void Unstuck_CanBeCancelledByDamage_LikeANormalChannel()
+    {
+        var teleport = new HubTeleport();
+        teleport.TryStart(inRift: false, inHub: true);
+        Assert.True(teleport.Cancel());
+        Assert.False(teleport.Update(HubTeleport.DefaultChannelTime));
+    }
+
+    [Fact]
+    public void NormalTeleport_AfterAnUnstuck_StillStartsTheCooldown()
+    {
+        var teleport = new HubTeleport();
+        teleport.TryStart(inRift: false, inHub: true);
+        teleport.Update(HubTeleport.DefaultChannelTime);
+
+        teleport.TryStart(inRift: false, inHub: false);
+        Assert.False(teleport.IsUnstuck);
+        teleport.Update(HubTeleport.DefaultChannelTime);
+        Assert.Equal(HubTeleport.DefaultCooldown, teleport.CooldownLeft);
+    }
+
+    [Fact]
+    public void InRift_StillBlocked_EvenIfInHubIsAlsoTrue()
+    {
+        Assert.Equal(HubTeleportStart.InRift, new HubTeleport().TryStart(inRift: true, inHub: true));
     }
 
     [Fact]

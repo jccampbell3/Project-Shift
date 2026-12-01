@@ -13,12 +13,15 @@ public readonly record struct Offset2(float X, float Y)
 public sealed record DashStats
 {
     public const float DefaultDistance = 160f;
-    public const float DefaultCooldown = 0.8f;
+    /// <summary>0.8 s before the game feel pass.</summary>
+    public const float DefaultCooldown = 0.3f;
     public const int DefaultAirDashes = 1;
+    public const float DefaultInvulnerableTime = 0.25f;
 
     private readonly float _distance = DefaultDistance;
     private readonly float _cooldown = DefaultCooldown;
     private readonly int _airDashes = DefaultAirDashes;
+    private readonly float _invulnerableTime = DefaultInvulnerableTime;
 
     /// <summary>How far one dash moves the player, unless a wall is in the way.</summary>
     public float Distance
@@ -36,6 +39,15 @@ public sealed record DashStats
         init => _cooldown = value >= 0f && !float.IsNaN(value)
             ? value
             : throw new ArgumentOutOfRangeException(nameof(Cooldown), value, "Dash cooldown cannot be negative.");
+    }
+
+    /// <summary>How long the player ignores hits after starting a dash. The dash itself is instant, so this covers the blink.</summary>
+    public float InvulnerableTime
+    {
+        get => _invulnerableTime;
+        init => _invulnerableTime = value >= 0f && !float.IsNaN(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(InvulnerableTime), value, "Invulnerable time cannot be negative.");
     }
 
     /// <summary>How many dashes are allowed in the air before the player lands or grabs a climbable wall.</summary>
@@ -85,6 +97,12 @@ public sealed class Dash
 
     /// <summary>True when the cooldown is over. A dash in the air also needs an air dash left.</summary>
     public bool IsReady => CooldownLeft <= 0f;
+
+    /// <summary>Seconds of dash invulnerability left. 0 when hits can land.</summary>
+    public float InvulnerableLeft { get; private set; }
+
+    /// <summary>True for <see cref="DashStats.InvulnerableTime"/> seconds after each dash. Hits are ignored then.</summary>
+    public bool IsInvulnerable => InvulnerableLeft > 0f;
 
     private float _cooldownMultiplier = 1f;
 
@@ -148,16 +166,18 @@ public sealed class Dash
 
         LastOffset = DirectionFrom(inputX, inputY, facing) * Stats.Distance;
         CooldownLeft = Stats.Cooldown * CooldownMultiplier;
+        InvulnerableLeft = Stats.InvulnerableTime;
         Dashed?.Invoke();
         return DashResult.Dashed;
     }
 
-    /// <summary>Counts down the cooldown.</summary>
+    /// <summary>Counts down the cooldown and the invulnerable window.</summary>
     public void Update(float delta)
     {
         if (delta > 0f)
         {
             CooldownLeft = Math.Max(CooldownLeft - delta, 0f);
+            InvulnerableLeft = Math.Max(InvulnerableLeft - delta, 0f);
         }
     }
 

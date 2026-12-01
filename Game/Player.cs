@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Shift.Core;
 
@@ -50,8 +51,17 @@ public partial class Player : CharacterBody2D
     /// </summary>
     public MovementStats Stats { get; set; } = new();
 
+    /// <summary>The name of the group the player joins, so enemies can find them.</summary>
+    public const string GroupName = "player";
+
     /// <summary>The dash (Shift): a short teleport toward the held keys, with a cooldown.</summary>
     public Dash Dash { get; } = new();
+
+    /// <summary>The size of the player's collision box (32 x 48), used to find clear spots to place them.</summary>
+    public Vector2 BodySize => ((RectangleShape2D)GetNode<CollisionShape2D>("CollisionShape2D").Shape).Size;
+
+    /// <summary>The double jump: one more jump in the air, given back on landing or grabbing a wall.</summary>
+    public AirJumps AirJumps { get; } = new();
 
     /// <summary>Climbing marked walls with W and S.</summary>
     public Climbing Climbing { get; } = new();
@@ -70,6 +80,12 @@ public partial class Player : CharacterBody2D
 
     /// <summary>The scene spawned for each ranged shot (Projectile.tscn).</summary>
     [Export] public PackedScene? ProjectileScene { get; set; }
+
+    /// <summary>The scene spawned at the sword tip on every swing (SwordWave.tscn). Leave empty for no wave.</summary>
+    [Export] public PackedScene? SwordWaveScene { get; set; }
+
+    // Bodies already hurt by the current swing, by the blade or its wave, so one swing never hits a target twice.
+    private HashSet<Node2D> _swingTargets = new();
 
     // How far from the aim point at the shoulder a shot appears, so it starts just in front of the player.
     private const float ShotSpawnDistance = 18f;
@@ -179,6 +195,7 @@ public partial class Player : CharacterBody2D
 
     public override void _Ready()
     {
+        AddToGroup(GroupName);
         _sprite = GetNode<AnimatedSprite2D>("Sprite");
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
         Health.Died += OnDied;
@@ -261,6 +278,7 @@ public partial class Player : CharacterBody2D
 
         _hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
         _hud.BindAbilities(Dash, HubTeleport, Ranged);
+        _hud.BindToggle(GameState.Instance.HudToggle);
         _hud.Visible = !IsBusy;
         BusyChanged += busy => _hud.Visible = !busy;
     }
@@ -312,6 +330,7 @@ public partial class Player : CharacterBody2D
             // Holding the wall: no gravity, W/S move up and down, A/D move slowly sideways.
             velocity = new Vector2(climb.VelocityX, climb.VelocityY);
             Dash.Refill();
+            AirJumps.Refill();
         }
         else
         {
@@ -335,8 +354,8 @@ public partial class Player : CharacterBody2D
                 velocity.Y += Stats.Gravity * dt;
             }
 
-            // Jump: only allowed while standing on the floor. Negative Y is up.
-            if (jumpPressed && climb.Event != ClimbEvent.JumpedOff && IsOnFloor())
+            // Jump: free from the floor, and once more in the air (the double jump). Negative Y is up.
+            if (jumpPressed && climb.Event != ClimbEvent.JumpedOff && AirJumps.TryJump(IsOnFloor()))
             {
                 velocity.Y = -Stats.JumpForce;
                 Agility.AwardJump();
@@ -353,6 +372,7 @@ public partial class Player : CharacterBody2D
         if (IsOnFloor())
         {
             Dash.Refill();
+            AirJumps.Refill();
         }
 
         // Agility XP counts the distance actually moved, so running into a wall earns nothing.
@@ -441,10 +461,10 @@ public partial class Player : CharacterBody2D
 
         string? message = result switch
         {
+            HubTeleportStart.Started when HubTeleport.IsUnstuck => "Teleporting to the hub spawn... (unstuck, no cooldown)",
             HubTeleportStart.Started => "Teleporting home... (taking damage cancels it)",
             HubTeleportStart.OnCooldown => $"Hub teleport is recharging ({HubTeleport.FormatCooldown(HubTeleport.CooldownLeft)}).",
             HubTeleportStart.InRift => "The hub teleport doesn't work inside a rift. Find an exit.",
-            HubTeleportStart.AlreadyInHub => "You're already in the hub.",
             _ => null,
         };
 
@@ -639,13 +659,14 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Deals <paramref name="damage"/> to the player unless they're still invulnerable from the last hit.
+    /// Deals <paramref name="damage"/> to the player unless they're still invulnerable from the last hit
+    /// or from a dash (<see cref="Shift.Core.Dash.IsInvulnerable"/>).
     /// A hit that lands starts a new invulnerability window and cancels a hub teleport channel.
     /// Returns true if the hit landed.
     /// </summary>
     public bool TryTakeHit(int damage)
     {
-        if (Health.Health.IsDead || !Invulnerability.TryHit())
+        if (Health.Health.IsDead || Dash.IsInvulnerable || !Invulnerability.TryHit())
         {
             return false;
         }
@@ -827,7 +848,42 @@ public partial class Player : CharacterBody2D
         }
 
         _aim = (target - _swordPivot.GlobalPosition).Angle();
+        _swingTargets = new HashSet<Node2D>();
+        LaunchSwordWave();
         return true;
+    }
+
+    /// <summary>The wave from the last swing, or null if there was none. Used by checks and tests.</summary>
+    public PlayerProjectile? LastSwordWave { get; private set; }
+
+    /// <summary>
+    /// Sends a small wave from the sword tip in the swing's aim direction. It deals half the swing's damage
+    /// (<see cref="Shift.Core.SwordWave"/>) and flies a short way. It shares the swing's target list, so an enemy
+    /// hit by the blade isn't hit again by the wave, and the other way round.
+    /// </summary>
+    private void LaunchSwordWave()
+    {
+        Node? parent = GetParent();
+        LastSwordWave = null;
+        if (SwordWaveScene == null || parent == null)
+        {
+            return;
+        }
+
+        Vector2 direction = Vector2.FromAngle(_aim);
+        Vector2 tip = _swordPivot.GlobalPosition + (direction * Melee.Stats.Reach);
+        HashSet<Node2D> targets = _swingTargets;
+
+        var wave = SwordWaveScene.Instantiate<PlayerProjectile>();
+        parent.AddChild(wave);
+        wave.Launch(tip, direction, Shift.Core.SwordWave.StatsFor(MeleeDamage), (body, health, damage) =>
+        {
+            if (targets.Add(body))
+            {
+                ApplyHit(body, health, damage);
+            }
+        });
+        LastSwordWave = wave;
     }
 
     private void UpdateRanged(float delta)
@@ -889,7 +945,7 @@ public partial class Player : CharacterBody2D
             }
 
             HealthComponent? health = HealthComponent.FindOn(body);
-            if (health == null || health.Health.IsDead || !Melee.TryRegisterHit(body))
+            if (health == null || health.Health.IsDead || !Melee.TryRegisterHit(body) || !_swingTargets.Add(body))
             {
                 continue;
             }
@@ -940,11 +996,13 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Sizes and places the hitbox to exactly cover the Sword rectangle.
-    /// Resize or move the Sword in the editor and the hitbox follows on the next run.
+    /// Stretches the Sword rectangle so its tip sits <see cref="MeleeStats.Reach"/> pixels from the pivot, then sizes
+    /// and places the hitbox to exactly cover it. Move the Sword's start or change its thickness in the editor and the
+    /// hitbox follows on the next run.
     /// </summary>
     private void FitHitboxToSword()
     {
+        _sword.Size = new Vector2(Mathf.Max(Melee.Stats.Reach - _sword.Position.X, 1f), _sword.Size.Y);
         _hitboxShape.Shape = new RectangleShape2D { Size = _sword.Size };
         _hitboxShape.Position = _sword.Position + _sword.Size / 2f;
     }

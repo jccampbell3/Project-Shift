@@ -12,7 +12,8 @@ public sealed class AgilitySkill
     public const string SkillName = "Agility";
 
     /// <summary>Pixels of movement needed for 1 XP. At the base run speed this is about 1 XP per second.</summary>
-    public const float DistancePerXp = 300f;
+    /// <remarks>300 before the game feel pass; raised with the run speed so XP per second stays the same.</remarks>
+    public const float DistancePerXp = MovementStats.DefaultRunSpeed;
 
     /// <summary>XP for each jump.</summary>
     public const int XpPerJump = 1;

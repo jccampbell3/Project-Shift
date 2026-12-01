@@ -8,13 +8,16 @@ namespace Shift.Core;
 /// </summary>
 public sealed record MovementStats
 {
-    public const float DefaultRunSpeed = 300f;
+    /// <summary>300 before the game feel pass, raised 7%.</summary>
+    public const float DefaultRunSpeed = 321f;
     public const float DefaultJumpForce = 450f;
     public const float DefaultGravity = 1200f;
+    public const int DefaultAirJumps = 1;
 
     private readonly float _runSpeed = DefaultRunSpeed;
     private readonly float _jumpForce = DefaultJumpForce;
     private readonly float _gravity = DefaultGravity;
+    private readonly int _airJumps = DefaultAirJumps;
 
     /// <summary>How fast the player runs left or right.</summary>
     public float RunSpeed
@@ -35,6 +38,15 @@ public sealed record MovementStats
     {
         get => _gravity;
         init => _gravity = RequireNonNegative(value, nameof(Gravity));
+    }
+
+    /// <summary>Extra jumps allowed in the air before landing. 1 gives a double jump.</summary>
+    public int AirJumps
+    {
+        get => _airJumps;
+        init => _airJumps = value >= 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(AirJumps), value, "Air jumps cannot be negative.");
     }
 
     /// <summary>Returns a copy with run speed multiplied (for example, 1.2 = 20% faster).</summary>

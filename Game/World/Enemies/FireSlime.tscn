@@ -5,7 +5,7 @@
 [node name="FireSlime" instance=ExtResource("1_base")]
 MaxHealth = 65
 ContactDamage = 20
-PatrolSpeed = 80.0
+PatrolSpeed = 86.0
 KillXp = 40
 
 [node name="Visual" parent="." index="1"]

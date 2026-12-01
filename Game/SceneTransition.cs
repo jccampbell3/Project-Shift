@@ -148,12 +148,24 @@ public partial class SceneTransition : Node
 
     /// <summary>
     /// Sends the player home to the hub spawn. Called when a hub teleport channel finishes.
-    /// Does nothing in a rift, during another transition, or in the hub.
+    /// In the hub it is the unstuck: a quick fade and the player is moved back to the spawn point.
+    /// Does nothing in a rift or during another transition.
     /// </summary>
     public async void TeleportToHub()
     {
-        if (IsTransitioning || Travel.IsInRift || AreaManager.Instance.IsInHub)
+        if (IsTransitioning || Travel.IsInRift)
         {
+            return;
+        }
+
+        if (AreaManager.Instance.IsInHub)
+        {
+            GD.Print("Unstuck: back to the hub spawn.");
+            await RunTransition(() =>
+            {
+                (GetTree().GetFirstNodeInGroup(Hub.GroupName) as Hub)?.RespawnPlayer();
+                return Error.Ok;
+            }, changesScene: false);
             return;
         }
 
@@ -201,7 +213,7 @@ public partial class SceneTransition : Node
     }
 
     /// <summary>Fades to black, runs the scene swap, waits for the new scene, then fades back in.</summary>
-    private async Task RunTransition(System.Func<Error> swapScene)
+    private async Task RunTransition(System.Func<Error> swapScene, bool changesScene = true)
     {
         IsTransitioning = true;
         // Block mouse clicks during the fade so a click can't land in the old scene.
@@ -209,7 +221,7 @@ public partial class SceneTransition : Node
 
         await FadeTo(1f);
 
-        if (swapScene() == Error.Ok)
+        if (swapScene() == Error.Ok && changesScene)
         {
             // The swap happens at the end of the frame. Wait until the new scene is in the tree.
             await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
