@@ -61,9 +61,10 @@ public sealed class SaveData
     /// <summary>The save format version this code writes. Bump it when the format changes.</summary>
     /// <remarks>
     /// Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 3 added
-    /// <see cref="PowerUps"/>. Older saves still load.
+    /// <see cref="PowerUps"/>; version 4 added <see cref="Milestones"/> and <see cref="CraftedGear"/>.
+    /// Older saves still load.
     /// </remarks>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -89,14 +90,22 @@ public sealed class SaveData
     /// <summary>Permanent power-ups from special rifts. Empty in saves older than version 3.</summary>
     public List<PowerUpSave?> PowerUps { get; set; } = new();
 
+    /// <summary>Ids of the unlocked skill milestones. Empty in saves older than version 4.</summary>
+    public List<string?> Milestones { get; set; } = new();
+
+    /// <summary>Ids of the permanent gear crafted at the workbench. Empty in saves older than version 4.</summary>
+    public List<string?> CraftedGear { get; set; } = new();
+
     /// <summary>
     /// Copies the current game state into a new save. <paramref name="currentArea"/> is the overworld area the player
     /// is in, <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport and
-    /// <paramref name="powerUps"/> the power-ups earned from special rifts.
+    /// <paramref name="powerUps"/> the power-ups earned from special rifts, <paramref name="milestones"/> the unlocked
+    /// skill milestones and <paramref name="gear"/> the crafted permanent gear.
     /// </summary>
     public static SaveData Capture(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop,
-        string? currentArea = null, float hubTeleportCooldown = 0f, PowerUps? powerUps = null)
+        string? currentArea = null, float hubTeleportCooldown = 0f, PowerUps? powerUps = null,
+        Milestones? milestones = null, CraftedGear? gear = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -125,6 +134,8 @@ public sealed class SaveData
                 : Shift.Core.PowerUps.AllKinds
                     .Select(k => (PowerUpSave?)new PowerUpSave { Kind = Shift.Core.PowerUps.NameOf(k), Count = powerUps.Count(k) })
                     .ToList(),
+            Milestones = milestones?.UnlockedIds.Select(id => (string?)id).ToList() ?? new(),
+            CraftedGear = gear?.OwnedIds.Select(id => (string?)id).ToList() ?? new(),
         };
     }
 
@@ -133,11 +144,12 @@ public sealed class SaveData
     /// Anything in the save that doesn't fit the game (an unknown item, skill or upgrade, a bad slot or
     /// an out-of-range number) is skipped or clamped and listed in the report, so a damaged save never
     /// throws. Skills and upgrades the save doesn't mention keep their current values. When
-    /// <paramref name="powerUps"/> is given, its counts are reset and then read from the save.
+    /// <paramref name="powerUps"/> is given, its counts are reset and then read from the save. The same goes for
+    /// <paramref name="milestones"/> and <paramref name="gear"/>.
     /// </summary>
     public SaveApplyReport ApplyTo(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog,
-        PowerUps? powerUps = null)
+        PowerUps? powerUps = null, Milestones? milestones = null, CraftedGear? gear = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -153,6 +165,30 @@ public sealed class SaveData
         if (powerUps is not null)
         {
             ApplyPowerUps(powerUps, warnings);
+        }
+
+        if (milestones is not null)
+        {
+            milestones.Reset();
+            foreach (string? id in Milestones ?? new())
+            {
+                if (!milestones.Restore(id))
+                {
+                    warnings.Add($"Skipped unknown milestone '{id}'.");
+                }
+            }
+        }
+
+        if (gear is not null)
+        {
+            gear.Reset();
+            foreach (string? id in CraftedGear ?? new())
+            {
+                if (!gear.Restore(id))
+                {
+                    warnings.Add($"Skipped unknown crafted gear '{id}'.");
+                }
+            }
         }
 
         inventory.Clear();

@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://ShopPanel.cs" id="10_shoppanel"]
 [ext_resource type="PackedScene" path="res://PlantNode.tscn" id="11_plant"]
 [ext_resource type="PackedScene" path="res://TreeNode.tscn" id="12_tree"]
+[ext_resource type="PackedScene" path="res://Workbench.tscn" id="13_workbench"]
+[ext_resource type="Script" path="res://CraftingPanel.cs" id="14_craftingpanel"]
 [ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png" id="90_ruins"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
@@ -207,6 +209,9 @@ position = Vector2(0, 70)
 [node name="ShopStall" parent="." instance=ExtResource("9_shop")]
 position = Vector2(-300, 100)
 
+[node name="Workbench" parent="." instance=ExtResource("13_workbench")]
+position = Vector2(-800, 100)
+
 [node name="Rift" parent="." instance=ExtResource("8_rift")]
 position = Vector2(1350, 100)
 
@@ -274,3 +279,6 @@ script = ExtResource("7_bankpanel")
 
 [node name="ShopPanel" type="CanvasLayer" parent="."]
 script = ExtResource("10_shoppanel")
+
+[node name="CraftingPanel" type="CanvasLayer" parent="."]
+script = ExtResource("14_craftingpanel")

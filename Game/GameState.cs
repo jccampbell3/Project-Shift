@@ -9,7 +9,8 @@ using Shift.Core;
 /// Player node is rebuilt each time and reads its skills and inventory from here.
 /// Dying anywhere outside the hub (in a rift or out in the world) empties the inventory and the bank;
 /// only the keep slots survive.
-/// Upgrades bought in the shop and power-ups from special rifts are permanent and are never lost on death.
+/// Upgrades bought in the shop, power-ups from special rifts, skill milestones and gear crafted at the workbench
+/// are permanent and are never lost on death.
 /// Progress is loaded from the save file when the game starts (see <see cref="SaveSystem"/>);
 /// a missing or damaged save starts a new game. It auto-saves when the player arrives in the hub or any
 /// overworld area, after bank, keep slot and shop actions, after a death, and when the window is closed
@@ -68,6 +69,20 @@ public partial class GameState : Node
     /// </summary>
     public PowerUps PowerUps { get; } = new();
 
+    /// <summary>
+    /// Skill milestones (level 5 in each skill). Each unlocks a workbench recipe once and is never lost.
+    /// </summary>
+    public Milestones Milestones { get; } = Milestones.CreateDefault();
+
+    /// <summary>Permanent gear crafted at the workbench (Iron Pickaxe, Whetstone, Rift Boots). Never lost on death.</summary>
+    public CraftedGear CraftedGear { get; } = new();
+
+    /// <summary>The hub workbench's crafting rules, using <see cref="Milestones"/> and <see cref="CraftedGear"/>.</summary>
+    public Workbench Workbench { get; }
+
+    /// <summary>Fires when a skill milestone unlocks, so the player's HUD can show it.</summary>
+    public event Action<Milestone>? MilestoneUnlocked;
+
     /// <summary>The hub shop. It sells the weapon, ranged weapon, armor, tool and bag tracks.</summary>
     public Shop Shop { get; }
 
@@ -111,7 +126,20 @@ public partial class GameState : Node
         PowerUps.Changed += () => GD.Print(
             $"Power-ups: +{PowerUps.BonusMaxHealth} max health, x{PowerUps.SpeedMultiplier:0.00} move speed, +{PowerUps.BonusDamage} melee damage.");
         HubTeleport.Completed += () => SceneTransition.Instance.TeleportToHub();
+        Workbench = new Workbench(Milestones, CraftedGear);
+        Milestones.Watch(Skills);
+        Milestones.Unlocked += milestone =>
+        {
+            GD.Print($"Milestone reached: {milestone.Requirement}! New recipe: {RecipeName(milestone.RecipeId)}.");
+            MilestoneUnlocked?.Invoke(milestone);
+            RequestSave();
+        };
+        Workbench.Crafted += recipe => GD.Print($"Crafted {recipe.Name}.");
     }
+
+    /// <summary>The name of the recipe with this id, such as "Iron Pickaxe".</summary>
+    public static string RecipeName(string recipeId) =>
+        Recipes.All.FirstOrDefault(r => r.Id == recipeId)?.Name ?? recipeId;
 
     public override void _EnterTree()
     {
@@ -132,6 +160,7 @@ public partial class GameState : Node
         Tools.Changed += RequestSave;
         Bag.Changed += RequestSave;
         PowerUps.Changed += RequestSave;
+        CraftedGear.Changed += RequestSave;
     }
 
     public override void _Process(double delta)
@@ -194,7 +223,8 @@ public partial class GameState : Node
         switch (result.Status)
         {
             case SaveLoadStatus.Loaded:
-                SaveApplyReport report = result.Data!.ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps);
+                SaveApplyReport report = result.Data!.ApplyTo(
+                    Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear);
                 foreach (string warning in report.Warnings)
                 {
                     GD.PushWarning($"Save: {warning}");
@@ -206,6 +236,9 @@ public partial class GameState : Node
                 StartAreaId = ValidStartArea(result.Data.CurrentArea);
                 LoadedFromSave = true;
                 GD.Print($"Loaded save from {SaveSystem.GlobalSavePath}.");
+
+                // A save from before milestones existed may already have skills at a milestone level.
+                Milestones.Check(Skills);
                 break;
 
             case SaveLoadStatus.Corrupted:
@@ -229,7 +262,8 @@ public partial class GameState : Node
         try
         {
             string? area = AreaManager.Instance?.CurrentAreaId;
-            SaveData data = SaveData.Capture(Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft, PowerUps);
+            SaveData data = SaveData.Capture(
+                Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft, PowerUps, Milestones, CraftedGear);
             SaveSystem.Write(SaveSerializer.ToJson(data));
             SaveCount++;
             GD.Print("Game saved.");

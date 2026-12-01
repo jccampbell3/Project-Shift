@@ -30,7 +30,9 @@ public sealed class ItemCatalog
         MiningSkill.IronOre,
         MiningSkill.Obsidian,
         ForagingSkill.Glowcap,
-        ForagingSkill.EmberBloom);
+        ForagingSkill.EmberBloom,
+        Consumables.HealingSalve,
+        Consumables.GlowcapTonic);
 
     /// <summary>How many items are in the catalog.</summary>
     public int Count => _items.Count;

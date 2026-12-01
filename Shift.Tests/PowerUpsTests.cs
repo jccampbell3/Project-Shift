@@ -441,9 +441,9 @@ public class PowerUpSaveTests
     }
 
     [Fact]
-    public void CurrentVersion_IsThree()
+    public void CurrentVersion_IsAtLeastThree()
     {
-        Assert.Equal(3, SaveData.CurrentVersion);
+        Assert.True(SaveData.CurrentVersion >= 3);
     }
 
     [Fact]

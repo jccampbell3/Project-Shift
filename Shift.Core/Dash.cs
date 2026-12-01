@@ -86,6 +86,19 @@ public sealed class Dash
     /// <summary>True when the cooldown is over. A dash in the air also needs an air dash left.</summary>
     public bool IsReady => CooldownLeft <= 0f;
 
+    private float _cooldownMultiplier = 1f;
+
+    /// <summary>
+    /// Scales the cooldown each dash starts, for example 0.75 with the crafted Rift Boots. 1 by default.
+    /// </summary>
+    public float CooldownMultiplier
+    {
+        get => _cooldownMultiplier;
+        set => _cooldownMultiplier = value >= 0f && float.IsFinite(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(CooldownMultiplier), value, "The cooldown multiplier cannot be negative.");
+    }
+
     /// <summary>Air dashes left before the player has to land.</summary>
     public int AirDashesLeft => Math.Max(Stats.AirDashes - _airDashesUsed, 0);
 
@@ -134,7 +147,7 @@ public sealed class Dash
         }
 
         LastOffset = DirectionFrom(inputX, inputY, facing) * Stats.Distance;
-        CooldownLeft = Stats.Cooldown;
+        CooldownLeft = Stats.Cooldown * CooldownMultiplier;
         Dashed?.Invoke();
         return DashResult.Dashed;
     }
