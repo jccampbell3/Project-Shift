@@ -214,6 +214,7 @@ position = Vector2(-800, 100)
 
 [node name="Rift" parent="." instance=ExtResource("8_rift")]
 position = Vector2(1350, 100)
+ReturnOffset = Vector2(-70, -30)
 
 [node name="TrainingDummy" parent="." instance=ExtResource("3_dummy")]
 position = Vector2(150, 76)
@@ -237,7 +238,7 @@ GateName = "east"
 TargetArea = "caves_entrance"
 TargetGate = "west"
 Size = Vector2(60, 200)
-ArrivalOffset = Vector2(-250, -30)
+ArrivalOffset = Vector2(-190, -30)
 GlowColor = Color(0.6, 0.85, 1, 0.3)
 
 [node name="BankChest" parent="." instance=ExtResource("6_bank")]

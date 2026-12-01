@@ -140,7 +140,8 @@ public partial class OverworldArea : Node2D
 
     private void PlacePlayer(Vector2 position)
     {
-        _player.GlobalPosition = position;
+        // Never start inside solid ground: slide to the nearest clear spot (see SafeSpot).
+        _player.GlobalPosition = SafeSpot.Find(this, position, _player.BodySize);
         _player.Velocity = Vector2.Zero;
         _player.GetNode<Camera2D>("Camera2D").ResetSmoothing();
     }

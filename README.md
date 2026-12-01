@@ -38,13 +38,14 @@ dotnet test
 |---|---|
 | A / D | Move left / right |
 | W / S | Climb up / down vines and ladders |
-| Space | Jump (also lets go of a wall) |
-| Shift | Dash toward the keys you hold (A/D/W/S, diagonals too) |
-| H | Teleport home to the hub (1.5 s channel, 5 min cooldown, not in rifts) |
-| Left mouse click | Attack (aims at the mouse) |
-| Right mouse click | Ranged shot (aims at the mouse, 0.5 s cooldown) |
+| Space | Jump, and once more in the air (double jump); also lets go of a wall |
+| Shift | Dash toward the keys you hold (A/D/W/S, diagonals too); 0.3 s cooldown, no damage taken for 0.25 s |
+| H | Teleport home to the hub (1.5 s channel, 5 min cooldown, not in rifts); in the hub it is a free unstuck back to the spawn |
+| Left mouse click | Attack (aims at the mouse); each swing also sends a short sword wave for half damage |
+| Right mouse click | Ranged shot (aims at the mouse, no cooldown) |
 | E | Interact (mine ore, open or close the bank, the shop or the workbench, enter or leave a rift, choose a power-up at a special rift shrine) |
 | Q | Use your best healing item (Glowcap Tonic, then Healing Salve) |
+| Tab | Show or hide the skills, inventory and keep slots (health and ability timers always show) |
 | Esc | Close the bank, shop or workbench |
 
 ## The World
@@ -89,3 +90,4 @@ Each area is a text map in `Shift.Core/World/Maps/`, one character per 32 px cel
 - Added special rifts with power-ups (#25): each time an area loads, each rift has a 10% chance to turn into a gold special rift (never once every power-up is maxed); a special rift is 2-3 calmer gold room chunks with no boss (`Game/Rooms/Special`, `World/SpecialRift.tscn`) and ends at a power-up shrine where E opens a picker for +10 max health, +3% move speed or +2 melee damage (up to 10 of each); the exit stays locked until you choose; power-ups are permanent, kept on death and saved (save version 3, older saves still load). Core `PowerUps` and `SpecialRifts`, a no-boss option for `RiftGenerator`/`RiftLayout`/`RiftLayoutValidator`, and unit tests.
 - Added ranged combat (#27): right click fires a projectile at the mouse (6 damage, 700 px/s, 0.8 s lifetime, 0.5 s cooldown) that is removed when it hits an enemy, a wall or runs out of time, passes up through one-way platforms, and gives the same Combat XP as a sword hit (hit XP plus kill XP; the training dummy gives none); Combat level scales it like melee; a new Ranged shop track (Slingshot, then Hunting Bow +3, Copper Bow +7 and Rift Bow +12) that is saved and kept on death; the HUD shows the shot cooldown; Core `RangedStats`, `RangedAttack`, `Projectile` and `RangedTiers` with 55 unit tests.
 - Added skill milestones and crafting (#26, #29): a Workbench in the hub (E) crafts from carried items; the Healing Salve (3 Herb + 1 Wood, heals 25) is known from the start, and reaching level 5 in a skill unlocks one recipe once, with a HUD message: Foraging 5 Glowcap Tonic (heals 60), Mining 5 Iron Pickaxe (mining 25% faster), Combat 5 Whetstone (+2 melee and ranged damage) and Agility 5 Rift Boots (dash cooldown 25% shorter); Q uses the best healing item; crafted gear and milestones are permanent, kept on death and saved (save version 4, older saves still load); Core `Milestones`, `CraftedGear`, `Consumables`, `Recipes` and `Workbench` with 42 unit tests.
+- Added game feel touch-ups (#64): movement is 7% faster across the board (player run 321, climbing 182/128, enemy patrol 64 and each enemy variant, boss charge 449), with Agility XP per pixel scaled so running still gives about 1 XP a second; the sword reaches 80 px (was 48) and every swing sends a short sword wave (Core `SwordWave`: half damage rounded up, 120 px, one hit, never hits a target the blade already hit); the dash cooldown is 0.3 s (was 0.8) and dashing makes the player ignore hits for 0.25 s; a double jump (Core `AirJumps`); ranged shots have no cooldown; regular enemies notice the player within 250 px, chase at 1.6x speed, glow red during a 0.4 s wind-up and lunge for 15 damage, then rest (Core `EnemyAggro`), stopping at walls and ledge edges; the HUD shows only health and ability timers, and Tab toggles the skills, inventory and keep slots (Core `HudToggle`); also fixed the player getting stuck inside the east hub ledge when returning from a rift or the Echo Caves (both arrival spots moved, and new `SafeSpot` slides any placement out of solid ground), and H now works in the hub as a free unstuck back to the spawn; unit tests for all Core changes

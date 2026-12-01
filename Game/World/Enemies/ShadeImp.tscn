@@ -6,7 +6,7 @@
 [node name="ShadeImp" instance=ExtResource("1_base")]
 MaxHealth = 80
 ContactDamage = 20
-PatrolSpeed = 95.0
+PatrolSpeed = 102.0
 KillXp = 55
 
 [node name="Visual" parent="." index="1"]

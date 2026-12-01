@@ -16,8 +16,12 @@ public partial class Hub : Node2D
     private ShopPanel _shopPanel = null!;
     private CraftingPanel _craftingPanel = null!;
 
+    /// <summary>The group the hub joins, so the unstuck can find it.</summary>
+    public const string GroupName = "hub";
+
     public override void _Ready()
     {
+        AddToGroup(GroupName);
         _player = GetNode<Player>("Player");
         _spawn = GetNode<Marker2D>("PlayerSpawn");
         GetNode<Area2D>("KillZone").BodyEntered += OnKillZoneBodyEntered;
@@ -80,10 +84,13 @@ public partial class Hub : Node2D
     /// <summary>Moves the player to the spawn point and stops all movement.</summary>
     public void RespawnPlayer() => PlacePlayer(_spawn.GlobalPosition);
 
-    /// <summary>Moves the player to this position and stops all movement.</summary>
+    /// <summary>
+    /// Moves the player to this position (or the nearest spot beside it that isn't inside solid ground, see
+    /// <see cref="SafeSpot"/>) and stops all movement.
+    /// </summary>
     private void PlacePlayer(Vector2 position)
     {
-        _player.GlobalPosition = position;
+        _player.GlobalPosition = SafeSpot.Find(this, position, _player.BodySize);
         _player.Velocity = Vector2.Zero;
         // Snap the camera instead of letting it slowly pan back from where the player fell.
         _player.GetNode<Camera2D>("Camera2D").ResetSmoothing();

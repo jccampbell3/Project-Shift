@@ -4,7 +4,9 @@ using Shift.Core;
 
 /// <summary>
 /// Placeholder heads-up display: a health bar and one level + XP bar per skill at the top left, the
-/// keep slots at the top right, and the inventory slots along the bottom. All the numbers and text
+/// keep slots at the top right, and the inventory slots along the bottom. Only health and the ability
+/// timers are always on screen; Tab (<c>toggle_hud</c>) shows or hides the skills, keep slots and inventory
+/// through a Core <see cref="HudToggle"/>. All the numbers and text
 /// come from the Core <see cref="HudModel"/>, which listens to Core events, so this script never
 /// polls for them; it only redraws the part that changed. The one exception is the ability line
 /// (dash and hub teleport cooldowns), which is a countdown and so is refreshed each frame. It also
@@ -41,6 +43,8 @@ public partial class Hud : CanvasLayer
     private Tween? _bannerTween;
     private Tween? _toastTween;
     private Dash? _dash;
+    private HudToggle _toggle = new();
+    private readonly List<Control> _details = new();
     private RangedAttack? _ranged;
     private HubTeleport? _hubTeleport;
 
@@ -71,6 +75,15 @@ public partial class Hud : CanvasLayer
     /// <summary>The ability line's text, such as "Dash [Shift]: Ready   Hub teleport [H]: 4:59".</summary>
     public string AbilityText => _abilityLabel.Text;
 
+    /// <summary>True while the skills, keep slots and inventory are on screen.</summary>
+    public bool DetailsVisible => _details.Count > 0 && _details[0].Visible;
+
+    /// <summary>True while the health bar is on screen. It never hides with Tab.</summary>
+    public bool HealthVisible => _healthBar.IsVisibleInTree();
+
+    /// <summary>True while the ability timers are on screen. They never hide with Tab.</summary>
+    public bool AbilitiesVisible => _abilityLabel.IsVisibleInTree();
+
     /// <summary>The area name the banner shows (it may have faded out).</summary>
     public string BannerText => _bannerTitle.Text;
 
@@ -81,6 +94,18 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        // Only while the HUD is up; a menu (bank, shop) hides it and may use Tab itself.
+        if (Visible && Input.IsActionJustPressed("toggle_hud"))
+        {
+            _toggle.Toggle();
+        }
+
+        RefreshAbilities();
+    }
+
+    /// <summary>Rewrites the ability line (cooldowns and the Tab hint).</summary>
+    private void RefreshAbilities()
+    {
         if (_dash == null || _hubTeleport == null)
         {
             return;
@@ -90,8 +115,11 @@ public partial class Hud : CanvasLayer
         string home = _hubTeleport.IsChanneling
             ? $"Channelling {_hubTeleport.ChannelProgress:P0}"
             : HubTeleport.FormatCooldown(_hubTeleport.CooldownLeft);
-        string shot = _ranged == null ? "" : $"   Shot [Right click]: {(_ranged.IsReady ? "Ready" : $"{_ranged.CooldownLeft:0.0}s")}";
-        _abilityLabel.Text = $"Dash [Shift]: {dash}   Hub teleport [H]: {home}{shot}";
+
+        // Shots have no cooldown by default, so the shot only shows while a slower weapon is recharging.
+        string shot = _ranged == null || _ranged.IsReady ? "" : $"   Shot [Right click]: {_ranged.CooldownLeft:0.0}s";
+        string details = _toggle.DetailsShown ? "Hide details [Tab]" : "Details [Tab]";
+        _abilityLabel.Text = $"Dash [Shift]: {dash}   Hub teleport [H]: {home}{shot}   {details}";
     }
 
     /// <summary>Shows the dash, hub teleport and (when given) ranged shot cooldowns under the skills.</summary>
@@ -100,7 +128,30 @@ public partial class Hud : CanvasLayer
         _dash = dash;
         _hubTeleport = hubTeleport;
         _ranged = ranged;
-        _Process(0);
+        RefreshAbilities();
+    }
+
+    /// <summary>
+    /// Uses <paramref name="toggle"/> (kept in <see cref="GameState"/>) for whether the details are shown, so the
+    /// choice carries over when the scene changes. Without one, the HUD keeps its own, hidden at first.
+    /// </summary>
+    public void BindToggle(HudToggle toggle)
+    {
+        _toggle.Changed -= ShowDetails;
+        _toggle = toggle;
+        _toggle.Changed += ShowDetails;
+        ShowDetails(_toggle.DetailsShown);
+    }
+
+    /// <summary>Shows or hides the skills, keep slots and inventory. Health and the ability timers stay.</summary>
+    private void ShowDetails(bool shown)
+    {
+        foreach (Control panel in _details)
+        {
+            panel.Visible = shown;
+        }
+
+        RefreshAbilities();
     }
 
     /// <summary>Shows a big area name in the middle of the screen that fades out after a moment.</summary>
@@ -126,7 +177,12 @@ public partial class Hud : CanvasLayer
         _toastTween.TweenProperty(_toast, "modulate:a", 0f, 0.6);
     }
 
-    public override void _ExitTree() => Unbind();
+    public override void _ExitTree()
+    {
+        // The toggle lives in GameState and outlives this HUD.
+        _toggle.Changed -= ShowDetails;
+        Unbind();
+    }
 
     /// <summary>
     /// Starts showing the player's health, skills, inventory and keep slots, and keeps them up to date.
@@ -248,8 +304,11 @@ public partial class Hud : CanvasLayer
         _skillList.AddThemeConstantOverride("separation", 3);
         stats.AddChild(_skillList);
 
+        // The ability timers sit under the health bar and always show; the skill list can hide.
         _abilityLabel = MakeLabel("", FontSize);
         stats.AddChild(_abilityLabel);
+        stats.MoveChild(_abilityLabel, _skillList.GetIndex());
+        _details.Add(_skillList);
 
         // Centre: the area banner.
         _banner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
@@ -286,6 +345,7 @@ public partial class Hud : CanvasLayer
         _keepList.AddThemeConstantOverride("separation", 3);
         keepPanel.AddChild(_keepList);
         root.AddChild(keepPanel);
+        _details.Add(keepPanel);
 
         // Bottom centre: inventory grid.
         var bottom = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -300,6 +360,10 @@ public partial class Hud : CanvasLayer
         _inventoryGrid.AddThemeConstantOverride("v_separation", 3);
         bottom.AddChild(_inventoryGrid);
         root.AddChild(bottom);
+        _details.Add(bottom);
+
+        _toggle.Changed += ShowDetails;
+        ShowDetails(_toggle.DetailsShown);
     }
 
     private static (ProgressBar Bar, Label Label) MakeBar(Vector2 size, Color fill)

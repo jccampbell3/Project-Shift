@@ -11,9 +11,13 @@ public sealed record MeleeStats
     public const float DefaultCooldown = 0.4f;
     public const float DefaultActiveTime = 0.15f;
 
+    /// <summary>48 px before the game feel pass.</summary>
+    public const float DefaultReach = 80f;
+
     private readonly int _damage = DefaultDamage;
     private readonly float _cooldown = DefaultCooldown;
     private readonly float _activeTime = DefaultActiveTime;
+    private readonly float _reach = DefaultReach;
 
     /// <summary>Damage dealt to each target the swing hits.</summary>
     public int Damage
@@ -49,6 +53,21 @@ public sealed record MeleeStats
             }
 
             _activeTime = value;
+        }
+    }
+
+    /// <summary>How far the blade reaches from the player's sword pivot, in pixels. Must be greater than 0.</summary>
+    public float Reach
+    {
+        get => _reach;
+        init
+        {
+            if (float.IsNaN(value) || value <= 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(Reach), value, "Reach must be greater than 0.");
+            }
+
+            _reach = value;
         }
     }
 

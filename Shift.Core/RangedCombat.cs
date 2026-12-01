@@ -3,14 +3,16 @@ namespace Shift.Core;
 /// <summary>
 /// Tunable numbers for the player's ranged shot. Speed is in pixels per second and times are in seconds.
 /// Like <see cref="MeleeStats"/>, the stats can't be changed after they're created; a modifier returns a copy.
-/// A shot hits for less than a sword swing and is slower to repeat, so melee stays worth using up close.
+/// A shot hits for less than a sword swing, so melee stays worth using up close. Shots have no cooldown
+/// by default: every click fires (<see cref="Cooldown"/> is kept so a slower weapon can still set one).
 /// </summary>
 public sealed record RangedStats
 {
     public const int DefaultDamage = 6;
     public const float DefaultSpeed = 700f;
     public const float DefaultLifetime = 0.8f;
-    public const float DefaultCooldown = 0.5f;
+    /// <summary>0.5 s before the game feel pass; removed so every click fires.</summary>
+    public const float DefaultCooldown = 0f;
 
     private readonly int _damage = DefaultDamage;
     private readonly float _speed = DefaultSpeed;

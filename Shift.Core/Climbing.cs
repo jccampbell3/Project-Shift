@@ -3,8 +3,11 @@ namespace Shift.Core;
 /// <summary>Tunable numbers for climbing. Speeds are in pixels per second.</summary>
 public sealed record ClimbStats
 {
-    public const float DefaultClimbSpeed = 170f;
-    public const float DefaultSideSpeed = 120f;
+    /// <summary>170 before the game feel pass, raised 7%.</summary>
+    public const float DefaultClimbSpeed = 182f;
+
+    /// <summary>120 before the game feel pass, raised 7%.</summary>
+    public const float DefaultSideSpeed = 128f;
     public const float DefaultTopHop = 260f;
 
     private readonly float _climbSpeed = DefaultClimbSpeed;

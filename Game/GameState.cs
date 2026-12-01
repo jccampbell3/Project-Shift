@@ -91,6 +91,10 @@ public partial class GameState : Node
     /// </summary>
     public HubTeleport HubTeleport { get; } = new();
 
+    /// <summary>Whether the HUD details (skills, inventory, keep slots) are shown. Kept here so Tab's choice
+    /// survives scene changes. Not saved: a new session starts with them hidden.</summary>
+    public HudToggle HudToggle { get; } = new();
+
     /// <summary>The area the game starts in: the one in the save, or the hub.</summary>
     public string StartAreaId { get; private set; } = AreaLoader.HubId;
 

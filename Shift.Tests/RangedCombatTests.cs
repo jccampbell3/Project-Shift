@@ -16,13 +16,25 @@ public class RangedStatsTests
     }
 
     [Fact]
-    public void Defaults_HitForLessThanMelee_AndAreSlowerToRepeat()
+    public void Defaults_HitForLessThanMelee_AndHaveNoCooldown()
     {
         var ranged = new RangedStats();
         var melee = new MeleeStats();
 
         Assert.True(ranged.Damage < melee.Damage);
-        Assert.True(ranged.Cooldown > melee.Cooldown);
+        Assert.Equal(0f, ranged.Cooldown);
+    }
+
+    [Fact]
+    public void DefaultAttack_FiresOnEveryClick()
+    {
+        var attack = new RangedAttack(new RangedStats());
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.True(attack.TryFire());
+        }
+
+        Assert.True(attack.IsReady);
     }
 
     [Fact]
