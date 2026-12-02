@@ -4,8 +4,9 @@ using Shift.Core;
 /// <summary>
 /// The pause menu (autoload). Esc opens it whenever there is a player who isn't using a panel (the bank, shop,
 /// workbench and power-up picker take Esc first to close themselves) and no scene change is running
-/// (<see cref="PauseRules.CanPause"/>). While it is open the game is paused. It offers Resume, Controls and
-/// Quit to Menu; the screens and what Esc does live in <see cref="PauseMenuState"/>.
+/// (<see cref="PauseRules.CanPause"/>). While it is open the game is paused. It offers Resume, Skip Tutorial (only
+/// while the mini tutorial runs), Controls and Quit to Menu; the screens and what Esc does live in
+/// <see cref="PauseMenuState"/>.
 /// Quit to Menu saves first, except in a rift (<see cref="PauseRules.SaveBeforeQuitToMenu"/>), then reloads the save
 /// so the menu's Continue picks up exactly what is on disk.
 /// </summary>
@@ -18,6 +19,7 @@ public partial class PauseMenu : CanvasLayer
     private PanelContainer _menuWindow = null!;
     private PanelContainer _controlsWindow = null!;
     private Button _resume = null!;
+    private Button _skipTutorial = null!;
     private Label _hint = null!;
     private Button _back = null!;
 
@@ -54,6 +56,16 @@ public partial class PauseMenu : CanvasLayer
         {
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    /// <summary>True when the Skip Tutorial button is showing (the menu is open and the tutorial is running).</summary>
+    public bool SkipTutorialShown => _skipTutorial.IsVisibleInTree();
+
+    /// <summary>The Skip Tutorial button: ends the tutorial for good (it is saved) and goes back to the game.</summary>
+    public void SkipTutorial()
+    {
+        GameState.Instance.Tutorial.Skip();
+        State.Resume();
     }
 
     /// <summary>Opens the pause menu if pausing is allowed. Returns true if it opened.</summary>
@@ -101,6 +113,7 @@ public partial class PauseMenu : CanvasLayer
             _hint.Text = SceneTransition.Instance?.Travel.IsInRift == true
                 ? "Quitting inside a rift loses what you picked up in it."
                 : "Your progress is saved when you quit to the menu.";
+            _skipTutorial.Visible = GameState.Instance.Tutorial.IsRunning;
             _resume.GrabFocus();
         }
     }
@@ -116,6 +129,8 @@ public partial class PauseMenu : CanvasLayer
         layout.AddChild(MenuUi.Title("Paused"));
         _resume = MenuUi.Button("Resume", () => State.Resume());
         layout.AddChild(_resume);
+        _skipTutorial = MenuUi.Button("Skip Tutorial", SkipTutorial, "SkipTutorial");
+        layout.AddChild(_skipTutorial);
         layout.AddChild(MenuUi.Button("Controls", () => State.ShowControls()));
         layout.AddChild(MenuUi.Button("Quit to Menu", QuitToMenu, "QuitToMenu"));
         _hint = MenuUi.Hint("");

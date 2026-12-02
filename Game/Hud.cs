@@ -10,7 +10,8 @@ using Shift.Core;
 /// come from the Core <see cref="HudModel"/>, which listens to Core events, so this script never
 /// polls for them; it only redraws the part that changed. The one exception is the ability line
 /// (dash and hub teleport cooldowns), which is a countdown and so is refreshed each frame. It also
-/// shows the area name when the player arrives somewhere, and short messages ("toasts"). The UI is built in code like the bank and shop
+/// shows the area name when the player arrives somewhere, short messages ("toasts"), and the mini tutorial's prompt
+/// at the top centre (one step at a time, with a checklist of the steps). The UI is built in code like the bank and shop
 /// screens, so there is no layout to keep in sync while it is still a placeholder.
 /// Call <see cref="Bind"/> once the player exists. Leaving the scene unbinds everything, because the
 /// skills and inventory live in <see cref="GameState"/> and outlive this node.
@@ -25,6 +26,13 @@ public partial class Hud : CanvasLayer
     private static readonly Color HealthColor = new(0.85f, 0.2f, 0.2f);
     private static readonly Color XpColor = new(0.3f, 0.65f, 1f);
     private static readonly Color MaxedColor = new(1f, 0.8f, 0.25f);
+    private static readonly Color StepDoneColor = new(0.45f, 0.95f, 0.5f);
+    private static readonly Color StepTodoColor = new(1f, 1f, 1f, 0.45f);
+    private static readonly Color StepCurrentColor = new(1f, 0.85f, 0.35f);
+
+    /// <summary>How far down the area banner sits, and how far while the tutorial prompt is above it.</summary>
+    private const float BannerTop = 70f;
+    private const float BannerTopUnderTutorial = 150f;
 
     private HudModel? _model;
     private HealthComponent? _healthComponent;
@@ -47,6 +55,12 @@ public partial class Hud : CanvasLayer
     private readonly List<Control> _details = new();
     private RangedAttack? _ranged;
     private HubTeleport? _hubTeleport;
+    private Tutorial? _tutorial;
+    private PanelContainer _tutorialPanel = null!;
+    private Label _tutorialHeader = null!;
+    private Label _tutorialPrompt = null!;
+    private HBoxContainer _tutorialChecklist = null!;
+    private Tween? _tutorialTween;
 
     private readonly Dictionary<string, (ProgressBar Bar, Label Label)> _skillRows = new();
     private readonly List<Label> _inventoryLabels = new();
@@ -89,6 +103,33 @@ public partial class Hud : CanvasLayer
 
     /// <summary>The last toast message.</summary>
     public string ToastText => _toast.Text;
+
+    /// <summary>True while the tutorial prompt is on screen.</summary>
+    public bool TutorialVisible => _tutorialPanel.Visible;
+
+    /// <summary>The tutorial prompt's text, such as "Jump with Space. ...".</summary>
+    public string TutorialPromptText => _tutorialPrompt.Text;
+
+    /// <summary>The tutorial header, such as "Tutorial 2 / 6".</summary>
+    public string TutorialHeaderText => _tutorialHeader.Text;
+
+    /// <summary>The checklist entries, in step order, such as "[x] Move" for a done step.</summary>
+    public IReadOnlyList<string> TutorialChecklistTexts
+    {
+        get
+        {
+            var labels = new List<Label>();
+            foreach (Node child in _tutorialChecklist.GetChildren())
+            {
+                if (child is Label label && !label.IsQueuedForDeletion())
+                {
+                    labels.Add(label);
+                }
+            }
+
+            return TextsOf(labels);
+        }
+    }
 
     public override void _Ready() => BuildLayout();
 
@@ -154,6 +195,77 @@ public partial class Hud : CanvasLayer
         RefreshAbilities();
     }
 
+    /// <summary>
+    /// Shows <paramref name="tutorial"/>'s current prompt while it runs and follows it as steps complete, the tutorial
+    /// is skipped or it finishes. Binding again replaces the old tutorial.
+    /// </summary>
+    public void BindTutorial(Tutorial tutorial)
+    {
+        UnbindTutorial();
+        _tutorial = tutorial;
+        _tutorial.Changed += ShowTutorial;
+        _tutorial.StepCompleted += OnTutorialStepCompleted;
+        _tutorial.Ended += OnTutorialEnded;
+        ShowTutorial();
+    }
+
+    private void UnbindTutorial()
+    {
+        if (_tutorial == null)
+        {
+            return;
+        }
+
+        _tutorial.Changed -= ShowTutorial;
+        _tutorial.StepCompleted -= OnTutorialStepCompleted;
+        _tutorial.Ended -= OnTutorialEnded;
+        _tutorial = null;
+    }
+
+    /// <summary>Rewrites the tutorial prompt and checklist, or hides them when the tutorial is over.</summary>
+    private void ShowTutorial()
+    {
+        TutorialStep? step = _tutorial?.CurrentStep;
+        _tutorialPanel.Visible = step != null;
+        _banner.OffsetTop = step != null ? BannerTopUnderTutorial : BannerTop;
+        if (step == null || _tutorial == null)
+        {
+            return;
+        }
+
+        _tutorialHeader.Text = _tutorial.ProgressText;
+        _tutorialPrompt.Text = step.Prompt;
+
+        foreach (Node child in _tutorialChecklist.GetChildren())
+        {
+            _tutorialChecklist.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        for (int i = 0; i < _tutorial.Steps.Count; i++)
+        {
+            bool done = _tutorial.IsStepComplete(i);
+            bool current = i == _tutorial.CompletedCount;
+            Label entry = MakeLabel($"{(done ? "[x]" : "[  ]")} {_tutorial.Steps[i].Name}", FontSize);
+            entry.AddThemeColorOverride("font_color", done ? StepDoneColor : current ? StepCurrentColor : StepTodoColor);
+            _tutorialChecklist.AddChild(entry);
+        }
+    }
+
+    /// <summary>A quick green flash on the prompt so the player sees the step tick off.</summary>
+    private void OnTutorialStepCompleted(TutorialStep step)
+    {
+        _tutorialTween?.Kill();
+        _tutorialPanel.Modulate = StepDoneColor;
+        _tutorialTween = CreateTween();
+        _tutorialTween.TweenProperty(_tutorialPanel, "modulate", Colors.White, 0.4);
+    }
+
+    private void OnTutorialEnded(bool skipped) =>
+        ShowToast(skipped
+            ? "Tutorial skipped. The controls are in the pause menu (Esc) any time."
+            : "Tutorial complete! Step into a rift when you are ready.");
+
     /// <summary>Shows a big area name in the middle of the screen that fades out after a moment.</summary>
     public void ShowBanner(string title, string subtitle)
     {
@@ -181,6 +293,7 @@ public partial class Hud : CanvasLayer
     {
         // The toggle lives in GameState and outlives this HUD.
         _toggle.Changed -= ShowDetails;
+        UnbindTutorial();
         Unbind();
     }
 
@@ -314,7 +427,7 @@ public partial class Hud : CanvasLayer
         _banner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
         _banner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
         _banner.GrowHorizontal = Control.GrowDirection.Both;
-        _banner.OffsetTop = 70;
+        _banner.OffsetTop = BannerTop;
         _bannerTitle = MakeLabel("", 36);
         _bannerTitle.HorizontalAlignment = HorizontalAlignment.Center;
         _bannerSubtitle = MakeLabel("", 16);
@@ -322,6 +435,9 @@ public partial class Hud : CanvasLayer
         _banner.AddChild(_bannerTitle);
         _banner.AddChild(_bannerSubtitle);
         root.AddChild(_banner);
+
+        // Top centre: the tutorial prompt, hidden unless a tutorial is bound and running.
+        BuildTutorialPanel(root);
 
         // Above the inventory: toasts.
         _toast = MakeLabel("", 15);
@@ -364,6 +480,47 @@ public partial class Hud : CanvasLayer
 
         _toggle.Changed += ShowDetails;
         ShowDetails(_toggle.DetailsShown);
+    }
+
+    private void BuildTutorialPanel(Control root)
+    {
+        _tutorialPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Name = "TutorialPanel", Visible = false };
+        _tutorialPanel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _tutorialPanel.GrowHorizontal = Control.GrowDirection.Both;
+        // Narrow and a little right of centre, so it clears the health bar, ability line and skills on the left.
+        _tutorialPanel.OffsetLeft = -160;
+        _tutorialPanel.OffsetRight = 280;
+        _tutorialPanel.OffsetTop = 12;
+        _tutorialPanel.CustomMinimumSize = new Vector2(440, 0);
+        StyleBoxFlat style = Fill(new Color(0.08f, 0.06f, 0.14f, 0.82f), new Color(0.65f, 0.4f, 1f, 0.8f));
+        style.SetCornerRadiusAll(6);
+        style.SetContentMarginAll(10);
+        _tutorialPanel.AddThemeStyleboxOverride("panel", style);
+        root.AddChild(_tutorialPanel);
+
+        var layout = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        layout.AddThemeConstantOverride("separation", 6);
+        _tutorialPanel.AddChild(layout);
+
+        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _tutorialHeader = MakeLabel("", FontSize + 1);
+        _tutorialHeader.AddThemeColorOverride("font_color", StepCurrentColor);
+        _tutorialHeader.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        top.AddChild(_tutorialHeader);
+        Label skip = MakeLabel("Skip: Esc > Skip Tutorial", FontSize - 1);
+        skip.AddThemeColorOverride("font_color", StepTodoColor);
+        top.AddChild(skip);
+        layout.AddChild(top);
+
+        _tutorialPrompt = MakeLabel("", 17);
+        _tutorialPrompt.HorizontalAlignment = HorizontalAlignment.Center;
+        _tutorialPrompt.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _tutorialPrompt.CustomMinimumSize = new Vector2(420, 0);
+        layout.AddChild(_tutorialPrompt);
+
+        _tutorialChecklist = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        _tutorialChecklist.AddThemeConstantOverride("separation", 14);
+        layout.AddChild(_tutorialChecklist);
     }
 
     private static (ProgressBar Bar, Label Label) MakeBar(Vector2 size, Color fill)

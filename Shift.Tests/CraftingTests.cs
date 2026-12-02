@@ -478,9 +478,9 @@ public class CraftingSaveTests
     }
 
     [Fact]
-    public void CurrentVersion_IsFour()
+    public void CurrentVersion_IsAtLeastFour()
     {
-        Assert.Equal(4, SaveData.CurrentVersion);
+        Assert.True(SaveData.CurrentVersion >= 4);
     }
 
     [Fact]

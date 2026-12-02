@@ -97,6 +97,12 @@ public partial class GameState : Node
     /// survives scene changes. Not saved: a new session starts with them hidden.</summary>
     public HudToggle HudToggle { get; } = new();
 
+    /// <summary>
+    /// The mini tutorial. A new game starts it from the first step; a save says whether it was finished or skipped,
+    /// so once it is over it never shows again. Ending it (finished or skipped) saves.
+    /// </summary>
+    public Tutorial Tutorial { get; } = new(done: true);
+
     /// <summary>The area the game starts in: the one in the save, or the hub.</summary>
     public string StartAreaId { get; private set; } = AreaLoader.HubId;
 
@@ -148,6 +154,9 @@ public partial class GameState : Node
             RequestSave();
         };
         Workbench.Crafted += recipe => GD.Print($"Crafted {recipe.Name}.");
+        HudToggle.Changed += _ => Tutorial.Report(TutorialAction.ToggleDetails);
+        Tutorial.StepCompleted += step => GD.Print($"Tutorial step done: {step.Name}.");
+        Tutorial.Ended += skipped => GD.Print(skipped ? "Tutorial skipped." : "Tutorial finished.");
     }
 
     /// <summary>The name of the recipe with this id, such as "Iron Pickaxe".</summary>
@@ -174,6 +183,7 @@ public partial class GameState : Node
         Bag.Changed += RequestSave;
         PowerUps.Changed += RequestSave;
         CraftedGear.Changed += RequestSave;
+        Tutorial.Ended += _ => RequestSave();
     }
 
     public override void _Process(double delta)
@@ -237,7 +247,7 @@ public partial class GameState : Node
         {
             case SaveLoadStatus.Loaded:
                 SaveApplyReport report = result.Data!.ApplyTo(
-                    Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear);
+                    Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear, Tutorial);
                 foreach (string warning in report.Warnings)
                 {
                     GD.PushWarning($"Save: {warning}");
@@ -276,7 +286,7 @@ public partial class GameState : Node
         {
             string? area = AreaManager.Instance?.CurrentAreaId;
             SaveData data = SaveData.Capture(
-                Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft, PowerUps, Milestones, CraftedGear);
+                Skills, Inventory, Bank, KeepSlots, Shop, area, HubTeleport.CooldownLeft, PowerUps, Milestones, CraftedGear, Tutorial);
             SaveSystem.Write(SaveSerializer.ToJson(data));
             SaveCount++;
             GD.Print("Game saved.");
@@ -308,7 +318,8 @@ public partial class GameState : Node
 
     /// <summary>
     /// Wipes all progress in memory and starts a fresh game in the hub: skills, inventory (and bag slots), bank,
-    /// keep slots, upgrades, power-ups, milestones, crafted gear and the hub teleport cooldown. The save file is not
+    /// keep slots, upgrades, power-ups, milestones, crafted gear and the hub teleport cooldown, and starts the mini
+    /// tutorial from its first step. The save file is not
     /// touched here; it is replaced by the next save (arriving in the hub saves).
     /// </summary>
     public void StartNewGame()
@@ -339,7 +350,7 @@ public partial class GameState : Node
     private void ResetToBlank()
     {
         Inventory.ResetSlots();
-        SaveData.Blank(Skills, Shop).ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear);
+        SaveData.Blank(Skills, Shop).ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear, Tutorial);
         BagTiers.ApplyTo(Bag, Inventory);
         HubTeleport.Cancel();
         HubTeleport.RestoreCooldown(0f);
