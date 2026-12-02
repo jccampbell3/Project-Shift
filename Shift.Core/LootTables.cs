@@ -43,4 +43,14 @@ public static class LootTables
         new LootEntry(RiftShard, 1, 2, 200),
         new LootEntry(Consumables.HealingSalve, 1, 1, 100),
         new LootEntry(ShiftCrystal, 1, 1, 50));
+
+    /// <summary>
+    /// What an elite enemy's extra loot roll gives. Weights add up to 1000: coins 50%, copper ore 30%,
+    /// rift shards 15%, shift crystal 5%.
+    /// </summary>
+    public static readonly LootTable Elite = new(
+        new LootEntry(Coin, 10, 20, 500),
+        new LootEntry(CopperOre, 2, 4, 300),
+        new LootEntry(RiftShard, 1, 2, 150),
+        new LootEntry(ShiftCrystal, 1, 1, 50));
 }
