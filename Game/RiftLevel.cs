@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -49,6 +50,20 @@ public partial class RiftLevel : Node2D
 
     /// <summary>One enemy in this many is a Spitter (0 = none).</summary>
     [Export(PropertyHint.Range, "0,10,1")] public int SpitterOneIn { get; set; } = RiftEnemies.DefaultSpitterOneIn;
+
+    /// <summary>The flying Bat, placed above enemy markers in a separate air pass. Leave empty for no Bats.</summary>
+    [Export] public PackedScene? BatScene { get; set; }
+
+    /// <summary>
+    /// The chance an enemy marker also gets a Bat above it, as a multiple of <see cref="EnemyFillChance"/>.
+    /// 1 means about as many Bats as ground enemies, on top of them; 0 means no Bats.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,2,0.05")] public double AirFillScale { get; set; } = 1.0;
+
+    /// <summary>The Bats placed by the air pass, once it has run (one physics frame after the rift loads).</summary>
+    public IReadOnlyList<Bat> Bats => _bats;
+
+    private readonly List<Bat> _bats = new();
 
     /// <summary>The ore node placed at filled resource markers.</summary>
     [Export] public PackedScene? OreScene { get; set; }
@@ -413,11 +428,57 @@ public partial class RiftLevel : Node2D
         int enemies = results.Count(r => r.Point.Kind == SpawnKind.Enemy);
         GD.Print($"Rift spawns: {enemies} enemies, {results.Count - enemies} resources from {points.Count} markers.");
 
+        var airMarkers = points.Where(p => p.Kind == SpawnKind.Enemy)
+            .ToDictionary(p => p with { Kind = SpawnKind.Air }, p => markers[p]);
+        FillAirSpawns(seed, airMarkers);
+
         void Add(SpawnPoint point, Marker2D marker)
         {
             points.Add(point);
             markers[point] = marker;
         }
+    }
+
+    /// <summary>
+    /// The air pass: every enemy marker may also get a Bat above it, rolled with its own seed
+    /// (<see cref="RiftEnemies.AirSeed"/>) so ground spawns never change. It waits one physics frame so the rooms'
+    /// walls are in the physics world, then raycasts up from each marker and lifts the Bat with <see cref="BatSpawn.Lift"/>.
+    /// </summary>
+    private async void FillAirSpawns(int seed, Dictionary<SpawnPoint, Marker2D> airMarkers)
+    {
+        double chance = Math.Clamp(EnemyFillChance * AirFillScale, 0.0, 1.0);
+        if (BatScene is null || chance <= 0.0 || airMarkers.Count == 0)
+        {
+            return;
+        }
+
+        var filler = new SpawnFiller(new[] { new SpawnTable(SpawnKind.Air, chance, RiftEnemies.Bat) });
+        IReadOnlyList<SpawnResult> results = filler.Fill(RiftEnemies.AirSeed(seed), airMarkers.Keys);
+
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        PhysicsDirectSpaceState2D space = GetWorld2D().DirectSpaceState;
+        Node2D spawnsParent = GetNode<Node2D>("Spawns");
+        float reach = BatStats.DefaultHoverHeight + BatSpawn.DefaultHeadroom;
+        foreach (SpawnResult result in results)
+        {
+            Vector2 marker = airMarkers[result.Point].GlobalPosition;
+            var query = PhysicsRayQueryParameters2D.Create(marker, marker - new Vector2(0, reach), 1);
+            Godot.Collections.Dictionary hit = space.IntersectRay(query);
+            float ceiling = hit.Count > 0 ? marker.Y - ((Vector2)hit["position"]).Y : float.PositiveInfinity;
+
+            var bat = BatScene.Instantiate<Bat>();
+            bat.Name = $"{result.ContentId}_r{result.Point.RoomIndex}_{result.Point.PointIndex}";
+            bat.Position = marker - new Vector2(0, BatSpawn.Lift(ceiling, BatStats.DefaultHoverHeight));
+            spawnsParent.AddChild(bat);
+            _bats.Add(bat);
+        }
+
+        GD.Print($"Rift air spawns: {results.Count} bats from {airMarkers.Count} markers.");
     }
 
     /// <summary>

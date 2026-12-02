@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 
 [ext_resource type="Script" path="res://RiftLevel.cs" id="1_level"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -34,6 +34,7 @@
 [ext_resource type="PackedScene" path="res://Rooms/ambush_hall.tscn" id="32_ambush_hall"]
 [ext_resource type="PackedScene" path="res://Rooms/ambush_high.tscn" id="33_ambush_high"]
 [ext_resource type="PackedScene" path="res://Spitter.tscn" id="34_spitter"]
+[ext_resource type="PackedScene" path="res://Bat.tscn" id="35_bat"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_killzone"]
 size = Vector2(4000, 200)
@@ -43,6 +44,7 @@ script = ExtResource("1_level")
 RoomScenes = [ExtResource("5_start"), ExtResource("6_mflat"), ExtResource("7_mup"), ExtResource("8_mhigh"), ExtResource("9_mdown"), ExtResource("10_mgap"), ExtResource("11_exit"), ExtResource("12_boss"), ExtResource("15_jcross"), ExtResource("16_jhigh"), ExtResource("17_jledges"), ExtResource("18_dead"), ExtResource("19_shaft_vertical"), ExtResource("20_shaft_ledges"), ExtResource("21_corner_left_up"), ExtResource("22_corner_left_down"), ExtResource("23_corner_up_right"), ExtResource("24_corner_down_right"), ExtResource("25_t_up"), ExtResource("26_t_down"), ExtResource("27_drop_chute"), ExtResource("28_hazard_spikes"), ExtResource("29_hazard_lava"), ExtResource("30_treasure_vault"), ExtResource("31_treasure_alcove"), ExtResource("32_ambush_hall"), ExtResource("33_ambush_high")]
 EnemyScene = ExtResource("3_enemy")
 SpitterScene = ExtResource("34_spitter")
+BatScene = ExtResource("35_bat")
 OreScene = ExtResource("4_ore")
 ExitScene = ExtResource("13_exit")
 BossScene = ExtResource("14_boss")
