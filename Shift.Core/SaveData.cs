@@ -97,6 +97,31 @@ public sealed class SaveData
     public List<string?> CraftedGear { get; set; } = new();
 
     /// <summary>
+    /// A save for a brand-new game with these skills and upgrade tracks: every skill at level 1 with no XP and the
+    /// starting level cap, every upgrade at tier 0, the starting number of empty inventory slots, an empty bank and
+    /// keep slots, no power-ups, milestones or crafted gear, no hub teleport cooldown, and the hub as the area.
+    /// Applying it with <see cref="ApplyTo"/> (after <see cref="Inventory.ResetSlots"/>) wipes progress in place.
+    /// </summary>
+    public static SaveData Blank(SkillSet skills, Shop shop)
+    {
+        ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(shop);
+
+        return new SaveData
+        {
+            Skills = skills
+                .Select(s => (SkillSave?)new SkillSave { Name = s.Name, Level = XpCurve.MinLevel, Xp = 0, LevelCap = XpCurve.DefaultLevelCap })
+                .ToList(),
+            InventorySlotCount = Shift.Core.Inventory.DefaultSlotCount,
+            Upgrades = shop.Tracks
+                .Select(t => (UpgradeSave?)new UpgradeSave { TrackId = t.Id, Level = 0 })
+                .ToList(),
+            CurrentArea = AreaLoader.HubId,
+            HubTeleportCooldown = 0f,
+        };
+    }
+
+    /// <summary>
     /// Copies the current game state into a new save. <paramref name="currentArea"/> is the overworld area the player
     /// is in, <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport and
     /// <paramref name="powerUps"/> the power-ups earned from special rifts, <paramref name="milestones"/> the unlocked

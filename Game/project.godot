@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Project Shift"
-run/main_scene="res://Boot.tscn"
+run/main_scene="res://MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
 [autoload]
@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 AreaManager="*res://AreaManager.cs"
 GameState="*res://GameState.cs"
 SceneTransition="*res://SceneTransition.cs"
+PauseMenu="*res://PauseMenu.cs"
 
 [dotnet]
 

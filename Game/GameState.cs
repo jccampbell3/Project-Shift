@@ -16,6 +16,8 @@ using Shift.Core;
 /// overworld area, after bank, keep slot and shop actions, after a death, and when the window is closed
 /// outside a rift. The save remembers which area the player was in and the hub teleport's cooldown.
 /// Nothing is saved while the player is in a rift, so quitting mid-run loses what was carried there.
+/// Nothing is saved from the main menu either: there the progress in memory is always the save on disk.
+/// <see cref="StartNewGame"/> wipes progress for a fresh game and <see cref="ReloadFromSave"/> puts the save back.
 /// </summary>
 public partial class GameState : Node
 {
@@ -108,6 +110,13 @@ public partial class GameState : Node
     public int SaveCount { get; private set; }
 
     private bool _savePending;
+    private int _saveBlocks;
+
+    /// <summary>
+    /// True while the main menu is showing. Nothing is saved then, so the menu (or closing the game from it)
+    /// can never change the save.
+    /// </summary>
+    public bool InMainMenu { get; set; }
 
     public GameState()
     {
@@ -185,7 +194,7 @@ public partial class GameState : Node
     public override void _Notification(int what)
     {
         // Closing the window outside a rift keeps anything gathered since the last save.
-        if (what == NotificationWMCloseRequest && !IsInRift)
+        if (what == NotificationWMCloseRequest && !IsInRift && !InMainMenu)
         {
             Save();
         }
@@ -199,7 +208,7 @@ public partial class GameState : Node
     /// </summary>
     public void RequestSave()
     {
-        if (_savePending || IsInRift)
+        if (_savePending || IsInRift || InMainMenu || _saveBlocks > 0)
         {
             return;
         }
@@ -211,7 +220,7 @@ public partial class GameState : Node
     private void FlushPendingSave()
     {
         _savePending = false;
-        if (!IsInRift)
+        if (!IsInRift && !InMainMenu)
         {
             Save();
         }
@@ -297,10 +306,59 @@ public partial class GameState : Node
         return AreaLoader.HubId;
     }
 
-    private void StartNewGame()
+    /// <summary>
+    /// Wipes all progress in memory and starts a fresh game in the hub: skills, inventory (and bag slots), bank,
+    /// keep slots, upgrades, power-ups, milestones, crafted gear and the hub teleport cooldown. The save file is not
+    /// touched here; it is replaced by the next save (arriving in the hub saves).
+    /// </summary>
+    public void StartNewGame()
     {
-        LoadedFromSave = false;
-        NewGame.Apply(Inventory);
+        WithoutSaves(() =>
+        {
+            ResetToBlank();
+            LoadedFromSave = false;
+            NewGame.Apply(Inventory);
+        });
+    }
+
+    /// <summary>
+    /// Throws away the progress in memory and loads the save file again (or starts fresh if there is none).
+    /// Used when quitting to the main menu, so a run in a rift that was never saved is dropped, the same as
+    /// closing the game in a rift.
+    /// </summary>
+    public void ReloadFromSave()
+    {
+        WithoutSaves(() =>
+        {
+            ResetToBlank();
+            LoadOrStartNew();
+        });
+    }
+
+    /// <summary>Puts every part of the progress back to a brand-new game, without the starting items.</summary>
+    private void ResetToBlank()
+    {
+        Inventory.ResetSlots();
+        SaveData.Blank(Skills, Shop).ApplyTo(Skills, Inventory, Bank, KeepSlots, Shop, Items, PowerUps, Milestones, CraftedGear);
+        BagTiers.ApplyTo(Bag, Inventory);
+        HubTeleport.Cancel();
+        HubTeleport.RestoreCooldown(0f);
+        StartAreaId = AreaLoader.HubId;
+    }
+
+    /// <summary>Runs <paramref name="action"/> without letting the changes it makes ask for a save.</summary>
+    private void WithoutSaves(Action action)
+    {
+        _saveBlocks++;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _saveBlocks--;
+            _savePending = false;
+        }
     }
 
     /// <summary>

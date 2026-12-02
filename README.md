@@ -31,6 +31,7 @@ dotnet test
 1. Open the Godot 4.7.2 .NET editor.
 2. Choose **Import**, then select `Game/project.godot`.
 3. Press **F5** to build and run.
+4. The game opens on the main menu: **Continue** carries on from your save (shown only when one exists), **New Game** starts fresh (it asks first if a save exists and keeps the old one as `save.json.old`), plus **Controls** and **Quit**. Press **Esc** in game to pause.
 
 ## Controls
 
@@ -46,7 +47,7 @@ dotnet test
 | E | Interact (mine ore, open or close the bank, the shop or the workbench, enter or leave a rift, choose a power-up at a special rift shrine) |
 | Q | Use your best healing item (Glowcap Tonic, then Healing Salve) |
 | Tab | Show or hide the skills, inventory and keep slots (health and ability timers always show) |
-| Esc | Close the bank, shop or workbench |
+| Esc | Pause menu (Resume, Controls, Quit to Menu); closes the bank, shop, workbench or power-up picker first if one is open |
 
 ## The World
 
@@ -96,3 +97,4 @@ Each area is a text map in `Shift.Core/World/Maps/`, one character per 32 px cel
 - Added a ranged enemy, the Spitter (#71): a green skeleton (40 HP, 25 Combat XP) that keeps its distance. It backs away when you get within 160 px, steps closer when you are past 300 px, glows for 0.35 s and then lobs an arcing shot at where you are (12 damage, one shot every 1.8 s). Shots arc under gravity, hurt you once, stop at walls and floors and pass through one-way platforms; dashing through a shot does no damage and it keeps flying. Core `SpitterStats`, `SpitterBrain` and `ArcShot` (aims so the arc lands on the target, frame-rate independent); Godot `Spitter` (a subclass of `Enemy`, so it drops loot and gives Combat XP like other enemies) and `EnemyShot`; `Enemy` now has overridable brain hooks and checks walls and ledges in the way it is moving, so a Spitter backing away never walks off a ledge; about one rift enemy in four is now a Spitter (Core `RiftEnemies`, `RiftLevel.SpitterScene` and `SpitterOneIn`) without changing which markers get enemies; unit tests for the stats, brain, shot and enemy mix
 - Added a flying enemy, the Bat (#72): a purple bat (25 HP, 20 Combat XP) that hovers 140 px above the ground, ignoring gravity and ledges but not walls. It drifts around its spawn point, follows you once it notices you, glows red for 0.45 s (locking where you stand), then swoops at that spot for 14 damage and flies back up, with 1.5 s between swoops. Core `BatStats`, `BatBrain` (hovering, winding up, swooping, returning) and `BatSpawn.Lift`; Godot `Bat` (a subclass of `Enemy`, drops its loot on the floor below it) and a drawn `Bat` scene with flapping wings; `Enemy` gains a flying mode (no gravity or ledge checks, the brain sets the full velocity, walls, floors and ceilings still block). Bats are extra enemies: every enemy marker gets a separate air roll (`SpawnKind.Air`, `RiftEnemies.AirSeed`, `RiftLevel.BatScene` and `AirFillScale`, default 1.0) that puts a Bat above it, lifted under any low ceiling, without changing the ground spawns; unit tests for the stats, brain, spawn lift and air pass
 - Added elite enemies (#73): about 1 in 10 rift enemies (walker, Spitter, Bat, including ambushes) is an elite with one affix, rolled from the rift seed. Swift moves 1.5x faster, Tough has double health, Explosive bursts on death for 20 damage within 60 px, and Vampiric heals half the damage it deals. Elites glow in their affix colour, show the affix name above them, give double Combat XP and drop an extra roll from a new elite loot table (coins, copper ore, rift shards, shift crystal). RiftLevel has an `EliteChance` setting.
+- Added a main menu and a pause menu (#75): the game now opens on a title screen (Continue only when a save exists, New Game with a confirmation that backs the old save up as `save.json.old`, Controls, Quit) instead of loading straight into the game. Esc pauses the game (unless the bank, shop, workbench or power-up picker is open, which Esc closes first) with Resume, Controls and Quit to Menu. Quit to Menu saves first, except inside a rift, where the rift run is dropped just as when closing the game there. The controls screen and the README Controls table come from one list and a unit test keeps them identical.
