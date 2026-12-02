@@ -117,6 +117,9 @@ public partial class Player : CharacterBody2D
     /// <summary>The hub teleport (H). Stored in <see cref="GameState"/> so its cooldown survives scene changes.</summary>
     public HubTeleport HubTeleport => GameState.Instance.HubTeleport;
 
+    /// <summary>The mini tutorial (in <see cref="GameState"/>). The player tells it about each action it teaches.</summary>
+    public Tutorial Tutorial => GameState.Instance.Tutorial;
+
     /// <summary>What the player is carrying. Gathered resources go here. Stored in <see cref="GameState"/>.</summary>
     public Inventory Inventory => GameState.Instance.Inventory;
 
@@ -279,6 +282,7 @@ public partial class Player : CharacterBody2D
         _hud.Bind(Health, Skills, Inventory, GameState.Instance.KeepSlots);
         _hud.BindAbilities(Dash, HubTeleport, Ranged);
         _hud.BindToggle(GameState.Instance.HudToggle);
+        _hud.BindTutorial(Tutorial);
         _hud.Visible = !IsBusy;
         BusyChanged += busy => _hud.Visible = !busy;
     }
@@ -307,6 +311,10 @@ public partial class Player : CharacterBody2D
         float inputX = busy ? 0f : Input.GetAxis("move_left", "move_right");
         float inputY = busy ? 0f : Input.GetAxis("move_up", "move_down");
         bool jumpPressed = !busy && Input.IsActionJustPressed("jump");
+        if (inputX != 0f)
+        {
+            Tutorial.ReportMove(dt);
+        }
         if (Mathf.Abs(inputX) > 0.1f)
         {
             _facing = inputX < 0 ? -1 : 1;
@@ -342,6 +350,7 @@ public partial class Player : CharacterBody2D
                 case ClimbEvent.JumpedOff:
                     velocity.Y = -Stats.JumpForce;
                     Agility.AwardJump();
+                    Tutorial.Report(TutorialAction.Jump);
                     break;
                 case ClimbEvent.LetGo:
                     velocity.Y = 0f;
@@ -359,6 +368,7 @@ public partial class Player : CharacterBody2D
             {
                 velocity.Y = -Stats.JumpForce;
                 Agility.AwardJump();
+                Tutorial.Report(TutorialAction.Jump);
             }
 
             // Run: -1 (left), 0 (none or both), or +1 (right). Agility makes the run faster.
@@ -444,6 +454,7 @@ public partial class Player : CharacterBody2D
         // Stop falling, so a dash feels like a teleport instead of being dragged down by the fall.
         Velocity = new Vector2(Velocity.X, 0f);
         Agility.AwardDash();
+        Tutorial.Report(TutorialAction.Dash);
         LeaveDashGhosts(from, GlobalPosition);
         return result;
     }
@@ -503,49 +514,49 @@ public partial class Player : CharacterBody2D
         if (chest != null)
         {
             chest.Open(Inventory);
-            return null;
+            return Interacted();
         }
 
         ShopStall? stall = FindShopStallInRange();
         if (stall != null)
         {
             stall.Open(Inventory);
-            return null;
+            return Interacted();
         }
 
         WorkbenchStation? bench = FindInRange<WorkbenchStation>(WorkbenchStation.GroupName, b => b.PlayerInRange);
         if (bench != null)
         {
             bench.Open(Inventory);
-            return null;
+            return Interacted();
         }
 
         Rift? rift = FindRiftInRange();
         if (rift != null)
         {
             rift.Enter();
-            return null;
+            return Interacted();
         }
 
         TreasureChestView? treasure = FindInRange<TreasureChestView>(TreasureChestView.GroupName, c => c.PlayerInRange && !c.Chest.IsOpen);
         if (treasure != null)
         {
             treasure.Open();
-            return null;
+            return Interacted();
         }
 
         RewardShrine? shrine = FindInRange<RewardShrine>(RewardShrine.GroupName, s => s.PlayerInRange);
         if (shrine != null)
         {
             shrine.Open(this);
-            return null;
+            return Interacted();
         }
 
         RiftExit? exit = FindRiftExitInRange();
         if (exit != null)
         {
             exit.Leave();
-            return null;
+            return Interacted();
         }
 
         ResourceNodeView? node = FindClosestNodeInRange();
@@ -561,6 +572,10 @@ public partial class Player : CharacterBody2D
         }
 
         GatherStartResult result = node.TryStartGather(skill, Inventory, GatherSpeedFor(skill.Name));
+        if (result == GatherStartResult.Started)
+        {
+            Interacted();
+        }
         switch (result)
         {
             case GatherStartResult.Started:
@@ -575,6 +590,13 @@ public partial class Player : CharacterBody2D
         }
 
         return result;
+    }
+
+    /// <summary>Tells the tutorial E was used on something. Returns null, as <see cref="TryInteract"/> does then.</summary>
+    private GatherStartResult? Interacted()
+    {
+        Tutorial.Report(TutorialAction.Interact);
+        return null;
     }
 
     private T? FindInRange<T>(string group, System.Func<T, bool> inRange) where T : Node
@@ -857,6 +879,7 @@ public partial class Player : CharacterBody2D
         _aim = (target - _swordPivot.GlobalPosition).Angle();
         _swingTargets = new HashSet<Node2D>();
         LaunchSwordWave();
+        Tutorial.Report(TutorialAction.Attack);
         return true;
     }
 

@@ -158,7 +158,7 @@ public static class ControlsList
         new("E", "Interact (mine ore, open or close the bank, the shop or the workbench, enter or leave a rift, choose a power-up at a special rift shrine)"),
         new("Q", "Use your best healing item (Glowcap Tonic, then Healing Salve)"),
         new("Tab", "Show or hide the skills, inventory and keep slots (health and ability timers always show)"),
-        new("Esc", "Pause menu (Resume, Controls, Quit to Menu); closes the bank, shop, workbench or power-up picker first if one is open"),
+        new("Esc", "Pause menu (Resume, Skip Tutorial while the tutorial runs, Controls, Quit to Menu); closes the bank, shop, workbench or power-up picker first if one is open"),
     };
 
     /// <summary>The list as Markdown table rows, as they appear in the README.</summary>

@@ -61,10 +61,10 @@ public sealed class SaveData
     /// <summary>The save format version this code writes. Bump it when the format changes.</summary>
     /// <remarks>
     /// Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 3 added
-    /// <see cref="PowerUps"/>; version 4 added <see cref="Milestones"/> and <see cref="CraftedGear"/>.
-    /// Older saves still load.
+    /// <see cref="PowerUps"/>; version 4 added <see cref="Milestones"/> and <see cref="CraftedGear"/>; version 5 added
+    /// <see cref="TutorialDone"/>. Older saves still load.
     /// </remarks>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -97,6 +97,15 @@ public sealed class SaveData
     public List<string?> CraftedGear { get; set; } = new();
 
     /// <summary>
+    /// True once the mini tutorial was finished or skipped, so it never shows again. Null in saves older than
+    /// version 5: those players already know the game, so it counts as done (<see cref="TutorialIsDone"/>).
+    /// </summary>
+    public bool? TutorialDone { get; set; }
+
+    /// <summary>Whether this save's tutorial is over. A save without the flag (older than version 5) counts as done.</summary>
+    public bool TutorialIsDone => TutorialDone ?? true;
+
+    /// <summary>
     /// A save for a brand-new game with these skills and upgrade tracks: every skill at level 1 with no XP and the
     /// starting level cap, every upgrade at tier 0, the starting number of empty inventory slots, an empty bank and
     /// keep slots, no power-ups, milestones or crafted gear, no hub teleport cooldown, and the hub as the area.
@@ -118,6 +127,7 @@ public sealed class SaveData
                 .ToList(),
             CurrentArea = AreaLoader.HubId,
             HubTeleportCooldown = 0f,
+            TutorialDone = false,
         };
     }
 
@@ -125,12 +135,13 @@ public sealed class SaveData
     /// Copies the current game state into a new save. <paramref name="currentArea"/> is the overworld area the player
     /// is in, <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport and
     /// <paramref name="powerUps"/> the power-ups earned from special rifts, <paramref name="milestones"/> the unlocked
-    /// skill milestones and <paramref name="gear"/> the crafted permanent gear.
+    /// skill milestones, <paramref name="gear"/> the crafted permanent gear and <paramref name="tutorial"/> the mini
+    /// tutorial (only whether it is done is kept; without one the save says it is done).
     /// </summary>
     public static SaveData Capture(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop,
         string? currentArea = null, float hubTeleportCooldown = 0f, PowerUps? powerUps = null,
-        Milestones? milestones = null, CraftedGear? gear = null)
+        Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -161,6 +172,7 @@ public sealed class SaveData
                     .ToList(),
             Milestones = milestones?.UnlockedIds.Select(id => (string?)id).ToList() ?? new(),
             CraftedGear = gear?.OwnedIds.Select(id => (string?)id).ToList() ?? new(),
+            TutorialDone = tutorial?.IsDone ?? true,
         };
     }
 
@@ -170,11 +182,12 @@ public sealed class SaveData
     /// an out-of-range number) is skipped or clamped and listed in the report, so a damaged save never
     /// throws. Skills and upgrades the save doesn't mention keep their current values. When
     /// <paramref name="powerUps"/> is given, its counts are reset and then read from the save. The same goes for
-    /// <paramref name="milestones"/> and <paramref name="gear"/>.
+    /// <paramref name="milestones"/> and <paramref name="gear"/>. When <paramref name="tutorial"/> is given it is
+    /// marked done or started from the first step, following <see cref="TutorialIsDone"/>.
     /// </summary>
     public SaveApplyReport ApplyTo(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog,
-        PowerUps? powerUps = null, Milestones? milestones = null, CraftedGear? gear = null)
+        PowerUps? powerUps = null, Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -215,6 +228,8 @@ public sealed class SaveData
                 }
             }
         }
+
+        tutorial?.Restore(TutorialIsDone);
 
         inventory.Clear();
         if (InventorySlotCount > inventory.SlotCount)
