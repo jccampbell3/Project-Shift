@@ -153,3 +153,40 @@ public sealed class SpawnFiller
         return results;
     }
 }
+
+/// <summary>
+/// The enemy content IDs a rift's spawn table picks from. Each entry in a <see cref="SpawnTable"/> is equally likely,
+/// so the mix is made by repeating the basic enemy: one in <c>spitterOneIn</c> enemies is a Spitter.
+/// </summary>
+public static class RiftEnemies
+{
+    /// <summary>The content ID for the rift's basic (biome) enemy.</summary>
+    public const string Basic = "basic_enemy";
+
+    /// <summary>The content ID for the ranged Spitter.</summary>
+    public const string Spitter = "spitter";
+
+    /// <summary>By default one enemy in four is a Spitter.</summary>
+    public const int DefaultSpitterOneIn = 4;
+
+    /// <summary>
+    /// The enemy IDs for a spawn table: <paramref name="spitterOneIn"/> - 1 basic enemies and one Spitter.
+    /// 1 means every enemy is a Spitter; 0 means no Spitters at all.
+    /// </summary>
+    public static string[] ContentIds(int spitterOneIn = DefaultSpitterOneIn)
+    {
+        if (spitterOneIn < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(spitterOneIn), spitterOneIn, "Cannot be negative.");
+        }
+
+        if (spitterOneIn == 0)
+        {
+            return new[] { Basic };
+        }
+
+        var ids = Enumerable.Repeat(Basic, spitterOneIn - 1).ToList();
+        ids.Add(Spitter);
+        return ids.ToArray();
+    }
+}

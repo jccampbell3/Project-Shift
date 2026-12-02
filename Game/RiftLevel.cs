@@ -21,7 +21,10 @@ using Shift.Core;
 public partial class RiftLevel : Node2D
 {
     /// <summary>The content ID for the basic enemy in spawn tables.</summary>
-    public const string BasicEnemyId = "basic_enemy";
+    public const string BasicEnemyId = RiftEnemies.Basic;
+
+    /// <summary>The content ID for the ranged Spitter in spawn tables.</summary>
+    public const string SpitterId = RiftEnemies.Spitter;
 
     /// <summary>The content ID for a copper ore node in spawn tables.</summary>
     public const string CopperOreId = "copper_ore";
@@ -40,6 +43,12 @@ public partial class RiftLevel : Node2D
 
     /// <summary>The enemy placed at filled enemy markers.</summary>
     [Export] public PackedScene? EnemyScene { get; set; }
+
+    /// <summary>The ranged Spitter. Leave empty for a rift without Spitters.</summary>
+    [Export] public PackedScene? SpitterScene { get; set; }
+
+    /// <summary>One enemy in this many is a Spitter (0 = none).</summary>
+    [Export(PropertyHint.Range, "0,10,1")] public int SpitterOneIn { get; set; } = RiftEnemies.DefaultSpitterOneIn;
 
     /// <summary>The ore node placed at filled resource markers.</summary>
     [Export] public PackedScene? OreScene { get; set; }
@@ -374,7 +383,7 @@ public partial class RiftLevel : Node2D
 
         var filler = new SpawnFiller(new[]
         {
-            new SpawnTable(SpawnKind.Enemy, EnemyFillChance, BasicEnemyId),
+            new SpawnTable(SpawnKind.Enemy, EnemyFillChance, RiftEnemies.ContentIds(SpitterScene is null ? 0 : SpitterOneIn)),
             new SpawnTable(SpawnKind.Resource, ResourceFillChance, CopperOreId),
         });
 
@@ -385,6 +394,7 @@ public partial class RiftLevel : Node2D
             PackedScene? scene = result.ContentId switch
             {
                 BasicEnemyId => EnemyScene,
+                SpitterId => SpitterScene,
                 CopperOreId => OreScene,
                 _ => null,
             };
