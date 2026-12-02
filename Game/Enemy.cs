@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Shift.Core;
 
@@ -8,6 +9,8 @@ using Shift.Core;
 /// While chasing or lunging it stops at walls and ledge edges instead of turning around or falling off.
 /// It flashes when hit, and when its health runs out it is removed and leaves a <see cref="LootDrop"/>.
 /// Tuning numbers come from <see cref="EnemyStats"/>; set them per enemy in the Inspector.
+/// A subclass can swap the brain (see <see cref="Spitter"/>) by overriding <see cref="SetUpBrain"/>, <see cref="UpdateBrain"/>,
+/// <see cref="IsAggro"/>, <see cref="AggroDirection"/>, <see cref="AggroVelocityX"/> and <see cref="TouchDamage"/>.
 /// </summary>
 public partial class Enemy : CharacterBody2D
 {
@@ -53,8 +56,23 @@ public partial class Enemy : CharacterBody2D
     /// <summary>The chase-and-lunge brain. It decides the speed while the player is near.</summary>
     public EnemyAggro Aggro { get; private set; } = new();
 
-    /// <summary>The way the enemy is moving or facing: the chase direction while after the player, else the patrol's.</summary>
-    public int Direction => Aggro.IsAggro ? Aggro.Direction : Patrol.Direction;
+    /// <summary>The way the enemy is facing: toward the player while after them, else the patrol's direction.</summary>
+    public int Direction => IsAggro ? AggroDirection : Patrol.Direction;
+
+    /// <summary>True while the brain is after the player, so the patrol is ignored.</summary>
+    protected virtual bool IsAggro => Aggro.IsAggro;
+
+    /// <summary>The way the brain faces while after the player: 1 right, -1 left.</summary>
+    protected virtual int AggroDirection => Aggro.Direction;
+
+    /// <summary>True while the brain is winding up an attack; the glow is cleared once this turns false.</summary>
+    protected virtual bool IsWindingUp => Aggro.State == AggroState.WindingUp;
+
+    /// <summary>Damage touching the player deals right now.</summary>
+    protected virtual int TouchDamage => Aggro.CurrentDamage;
+
+    /// <summary>The player's offset from this enemy (player minus enemy), updated each physics frame.</summary>
+    protected Vector2 TargetOffset { get; private set; }
 
     /// <summary>The player to chase. If left empty, the first node in the player group is used.</summary>
     public Player? Target { get; set; }
@@ -66,9 +84,7 @@ public partial class Enemy : CharacterBody2D
     {
         Stats = new EnemyStats { MaxHealth = MaxHealth, ContactDamage = ContactDamage, PatrolSpeed = PatrolSpeed, KillXp = KillXp };
         Patrol = new Patrol(StartDirection);
-        Aggro = new EnemyAggro(Stats);
-        Aggro.WindupStarted += OnWindupStarted;
-        Aggro.LungeStarted += EndWindupGlow;
+        SetUpBrain();
 
         _ledgeRay = GetNode<RayCast2D>("LedgeRay");
         _contactArea = GetNode<Area2D>("ContactArea");
@@ -83,7 +99,7 @@ public partial class Enemy : CharacterBody2D
         Health.Damaged += OnDamaged;
         Health.Died += OnDied;
 
-        AimLedgeRay();
+        AimLedgeRay(Direction);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -102,31 +118,30 @@ public partial class Enemy : CharacterBody2D
 
         UpdateAggro((float)delta);
 
-        // Senses come from the last MoveAndSlide (walls) and the ray (floor ahead).
-        // Only count a wall that's in front of us; its normal points back toward the enemy.
-        AimLedgeRay();
-        bool wallAhead = IsOnWall() && GetWallNormal().X * Direction < 0f;
-        bool groundAhead = _ledgeRay.IsColliding();
-
-        if (!Aggro.IsAggro)
+        if (!IsAggro)
         {
+            Sense(Patrol.Direction, out bool wallAhead, out bool groundAhead);
             if (Patrol.Update(wallAhead, groundAhead, IsOnFloor()))
             {
-                AimLedgeRay();
+                AimLedgeRay(Patrol.Direction);
             }
 
             velocity.X = Patrol.VelocityX(Stats.PatrolSpeed);
         }
         else
         {
-            // After the player: hold position at a wall or a ledge edge instead of turning or falling off.
+            // After the player: check the way the enemy wants to move (backwards for a Spitter backing off),
+            // and hold position at a wall or a ledge edge instead of turning or falling off.
+            float wanted = AggroVelocityX(Patrol.Direction);
+            int moveDirection = wanted != 0f ? MathF.Sign(wanted) : Direction;
+            Sense(moveDirection, out bool wallAhead, out bool groundAhead);
             bool blocked = wallAhead || (IsOnFloor() && !groundAhead);
             if (blocked)
             {
-                Aggro.StopLunge();
+                OnBlocked();
             }
 
-            velocity.X = blocked ? 0f : Aggro.VelocityX(Patrol.Direction);
+            velocity.X = blocked ? 0f : wanted;
         }
         Velocity = velocity;
         MoveAndSlide();
@@ -149,24 +164,43 @@ public partial class Enemy : CharacterBody2D
         }
 
         bool hasTarget = Target != null && Target.Health != null && !Target.Health.Health.IsDead;
-        Vector2 offset = hasTarget ? Target!.GlobalPosition - GlobalPosition : Vector2.Zero;
-        Aggro.Update(delta, hasTarget, offset.X, offset.Y);
+        TargetOffset = hasTarget ? Target!.GlobalPosition - GlobalPosition : Vector2.Zero;
+        UpdateBrain(delta, hasTarget, TargetOffset);
 
-        if (Aggro.State != AggroState.WindingUp)
+        if (!IsWindingUp)
         {
             EndWindupGlow();
         }
     }
 
-    /// <summary>Glows red for the wind-up, the player's warning that a lunge is coming.</summary>
-    private void OnWindupStarted()
+    /// <summary>Builds the brain from <see cref="Stats"/>. The base enemy uses <see cref="EnemyAggro"/> (chase and lunge).</summary>
+    protected virtual void SetUpBrain()
+    {
+        Aggro = new EnemyAggro(Stats);
+        Aggro.WindupStarted += () => StartWindupGlow(Stats.WindupTime);
+        Aggro.LungeStarted += EndWindupGlow;
+    }
+
+    /// <summary>Feeds the brain one frame. <paramref name="offset"/> is the player's position minus the enemy's.</summary>
+    protected virtual void UpdateBrain(float delta, bool hasTarget, Vector2 offset) =>
+        Aggro.Update(delta, hasTarget, offset.X, offset.Y);
+
+    /// <summary>The sideways speed the brain wants while after the player.</summary>
+    protected virtual float AggroVelocityX(int patrolDirection) => Aggro.VelocityX(patrolDirection);
+
+    /// <summary>Called when a wall or ledge edge stops the enemy while it is after the player.</summary>
+    protected virtual void OnBlocked() => Aggro.StopLunge();
+
+    /// <summary>Glows red over <paramref name="seconds"/>, the player's warning that an attack is coming.</summary>
+    protected void StartWindupGlow(float seconds)
     {
         _windupGlow?.Kill();
         _windupGlow = CreateTween();
-        _windupGlow.TweenProperty(_visual, VisualTint.Property(_visual), WindupColor, Stats.WindupTime);
+        _windupGlow.TweenProperty(_visual, VisualTint.Property(_visual), WindupColor, seconds);
     }
 
-    private void EndWindupGlow()
+    /// <summary>Stops the wind-up glow and goes back to the normal colour.</summary>
+    protected void EndWindupGlow()
     {
         if (_windupGlow == null)
         {
@@ -207,11 +241,22 @@ public partial class Enemy : CharacterBody2D
         QueueFree();
     }
 
-    /// <summary>Moves the ledge ray to the front foot, so it checks for floor in the direction the enemy is going.</summary>
-    private void AimLedgeRay()
+    /// <summary>Moves the ledge ray to the front foot, so it checks for floor in <paramref name="direction"/>.</summary>
+    private void AimLedgeRay(int direction)
     {
-        _ledgeRay.Position = new Vector2(Direction * (_halfWidth + LedgeLookAhead), _ledgeRay.Position.Y);
+        _ledgeRay.Position = new Vector2(direction * (_halfWidth + LedgeLookAhead), _ledgeRay.Position.Y);
         _ledgeRay.ForceRaycastUpdate();
+    }
+
+    /// <summary>
+    /// What is ahead in <paramref name="direction"/>. Walls come from the last MoveAndSlide; only a wall in front
+    /// counts (its normal points back toward the enemy). Floor ahead comes from the ledge ray.
+    /// </summary>
+    private void Sense(int direction, out bool wallAhead, out bool groundAhead)
+    {
+        AimLedgeRay(direction);
+        wallAhead = IsOnWall() && GetWallNormal().X * direction < 0f;
+        groundAhead = _ledgeRay.IsColliding();
     }
 
     /// <summary>
@@ -224,7 +269,7 @@ public partial class Enemy : CharacterBody2D
         {
             if (body is Player player)
             {
-                player.TryTakeHit(Aggro.CurrentDamage);
+                player.TryTakeHit(TouchDamage);
             }
         }
     }

@@ -234,3 +234,56 @@ public class SpawnFillerTests
         Assert.Equal(new[] { "copper_ore", "tin_ore" }, table.ContentIds);
     }
 }
+
+public class RiftEnemiesTests
+{
+    [Fact]
+    public void Default_IsOneSpitterInFour()
+    {
+        string[] ids = RiftEnemies.ContentIds();
+
+        Assert.Equal(4, ids.Length);
+        Assert.Equal(1, ids.Count(id => id == RiftEnemies.Spitter));
+        Assert.Equal(3, ids.Count(id => id == RiftEnemies.Basic));
+    }
+
+    [Fact]
+    public void Zero_MeansNoSpitters_AndOne_MeansOnlySpitters()
+    {
+        Assert.Equal(new[] { RiftEnemies.Basic }, RiftEnemies.ContentIds(0));
+        Assert.Equal(new[] { RiftEnemies.Spitter }, RiftEnemies.ContentIds(1));
+    }
+
+    [Fact]
+    public void Negative_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => RiftEnemies.ContentIds(-1));
+    }
+
+    [Fact]
+    public void AddingSpitters_KeepsTheSameMarkersFilled()
+    {
+        var points = Enumerable.Range(0, 40).Select(i => new SpawnPoint(i / 4, i % 4, SpawnKind.Enemy)).ToArray();
+        var plain = new SpawnFiller(new[] { new SpawnTable(SpawnKind.Enemy, 0.6, RiftEnemies.ContentIds(0)) });
+        var mixed = new SpawnFiller(new[] { new SpawnTable(SpawnKind.Enemy, 0.6, RiftEnemies.ContentIds()) });
+
+        for (int seed = 0; seed < 50; seed++)
+        {
+            var before = plain.Fill(seed, points).Select(r => r.Point);
+            var after = mixed.Fill(seed, points).Select(r => r.Point);
+            Assert.Equal(before, after);
+        }
+    }
+
+    [Fact]
+    public void OverManyRifts_AboutAQuarterAreSpitters()
+    {
+        var points = Enumerable.Range(0, 20).Select(i => new SpawnPoint(i, 0, SpawnKind.Enemy)).ToArray();
+        var filler = new SpawnFiller(new[] { new SpawnTable(SpawnKind.Enemy, 0.6, RiftEnemies.ContentIds()) });
+
+        var all = Enumerable.Range(0, 500).SelectMany(seed => filler.Fill(seed, points)).ToList();
+        double share = all.Count(r => r.ContentId == RiftEnemies.Spitter) / (double)all.Count;
+
+        Assert.InRange(share, 0.2, 0.3);
+    }
+}
