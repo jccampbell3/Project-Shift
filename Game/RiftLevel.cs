@@ -183,6 +183,66 @@ public partial class RiftLevel : Node2D
         }
 
         FillSpawns(seed, rooms);
+        WireRoomFeatures(seed, rooms);
+    }
+
+    /// <summary>The ambushes in this rift, one per ambush room, in room order.</summary>
+    public IReadOnlyList<AmbushTrigger> Ambushes => _ambushes;
+
+    private readonly List<AmbushTrigger> _ambushes = new();
+
+    /// <summary>
+    /// Gives every treasure chest a seed made from the rift's seed and its room, so the same rift holds the same
+    /// treasure, and arms each ambush room: the first time the player walks in, the rift's enemy appears at every
+    /// AmbushSpawns marker.
+    /// </summary>
+    private void WireRoomFeatures(int seed, IReadOnlyList<RiftRoom> rooms)
+    {
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            RiftRoom room = rooms[i];
+            foreach (TreasureChestView chest in room.Chests)
+            {
+                chest.Seed = unchecked((seed * 31) + (i * 7919) + 17);
+            }
+
+            if (room.AmbushArea is not Area2D area || room.AmbushSpawns.Count == 0)
+            {
+                continue;
+            }
+
+            var ambush = new AmbushTrigger();
+            _ambushes.Add(ambush);
+            area.BodyEntered += body =>
+            {
+                if (body == _player && ambush.TryTrigger())
+                {
+                    // Added after the physics step, since this runs inside it.
+                    CallDeferred(MethodName.SpawnAmbush, room);
+                }
+            };
+        }
+    }
+
+    private void SpawnAmbush(RiftRoom room)
+    {
+        if (EnemyScene is null)
+        {
+            return;
+        }
+
+        Node2D spawnsParent = GetNode<Node2D>("Spawns");
+        int n = 0;
+        foreach (Marker2D marker in room.AmbushSpawns)
+        {
+            Node2D enemy = EnemyScene.Instantiate<Node2D>();
+            enemy.Name = $"ambush_{room.Name}_{n++}";
+            enemy.Position = marker.GlobalPosition;
+            spawnsParent.AddChild(enemy);
+        }
+
+        GD.Print($"Ambush in {room.RoomId}: {n} enemies.");
+        _player.GetNodeOrNull<Hud>("HUD")?.ShowToast("Ambush!");
     }
 
     /// <summary>

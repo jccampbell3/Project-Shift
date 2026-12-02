@@ -20,6 +20,18 @@ public static class RoomTags
 
     /// <summary>A room for the end of a side branch. Dead ends use a middle room when none is tagged side.</summary>
     public const string Side = "side";
+
+    /// <summary>A dead-end room with a treasure chest. Only ever placed at the end of a side branch.</summary>
+    public const string Treasure = "treasure";
+
+    /// <summary>A room built for going up or down (shafts, corners, drops). For grouping only; the doors decide where it fits.</summary>
+    public const string Vertical = "vertical";
+
+    /// <summary>A room with spikes or lava. For grouping only.</summary>
+    public const string Hazard = "hazard";
+
+    /// <summary>A room whose enemies appear when the player walks in. For grouping only.</summary>
+    public const string Ambush = "ambush";
 }
 
 /// <summary>

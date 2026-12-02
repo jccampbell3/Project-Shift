@@ -108,6 +108,30 @@ public partial class RiftRoom : Node2D
     /// <summary>Where a special rift's reward shrine stands, or null if the room has none.</summary>
     public Marker2D? RewardPoint => GetNodeOrNull<Marker2D>("RewardPoint");
 
+    /// <summary>The treasure chests in the room (dead-end treasure rooms).</summary>
+    public IReadOnlyList<TreasureChestView> Chests
+    {
+        get
+        {
+            var chests = new List<TreasureChestView>();
+            foreach (Node node in FindChildren("*", nameof(Area2D), recursive: true, owned: false))
+            {
+                if (node is TreasureChestView chest)
+                {
+                    chests.Add(chest);
+                }
+            }
+
+            return chests;
+        }
+    }
+
+    /// <summary>The area that sets off this room's ambush when the player walks in, or null in a normal room.</summary>
+    public Area2D? AmbushArea => GetNodeOrNull<Area2D>("Ambush");
+
+    /// <summary>Where the ambush's enemies appear. Not used for the room's normal enemies.</summary>
+    public IReadOnlyList<Marker2D> AmbushSpawns => MarkersIn("AmbushSpawns");
+
     /// <summary>The pits in the room: falling into one sends the player back to the rift's start.</summary>
     public IReadOnlyList<Area2D> Pits
     {

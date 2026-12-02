@@ -527,6 +527,13 @@ public partial class Player : CharacterBody2D
             return null;
         }
 
+        TreasureChestView? treasure = FindInRange<TreasureChestView>(TreasureChestView.GroupName, c => c.PlayerInRange && !c.Chest.IsOpen);
+        if (treasure != null)
+        {
+            treasure.Open();
+            return null;
+        }
+
         RewardShrine? shrine = FindInRange<RewardShrine>(RewardShrine.GroupName, s => s.PlayerInRange);
         if (shrine != null)
         {

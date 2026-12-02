@@ -16,7 +16,7 @@ public partial class LavaZone : Area2D
     private float _time;
 
     /// <summary>Size of the pool in pixels. Its top-left corner is at the node's position.</summary>
-    public Vector2 Size { get; set; } = new(96, 32);
+    [Export] public Vector2 Size { get; set; } = new(96, 32);
 
     public override void _Ready()
     {

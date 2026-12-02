@@ -504,8 +504,13 @@ public class GameRoomPoolTests
 {
     private static readonly DoorSides LR = DoorSides.Left | DoorSides.Right;
 
-    private static RoomDefinition Room(string id, int entry, int exit, DoorSides doors, string tag, int width = 1) =>
-        new(id, entry, exit, tag) { Doors = doors, WidthCells = width };
+    private static readonly DoorSides UD = DoorSides.Up | DoorSides.Down;
+
+    private static RoomDefinition Room(string id, int entry, int exit, DoorSides doors, params string[] tags) =>
+        new(id, entry, exit, tags) { Doors = doors };
+
+    private static RoomDefinition Wide(string id, string tag, int width) =>
+        new(id, 0, 0, tag) { WidthCells = width };
 
     public static List<RoomDefinition> NormalPool() => new()
     {
@@ -516,11 +521,27 @@ public class GameRoomPoolTests
         Room("middle_step_up", 0, 1, LR, RoomTags.Middle),
         Room("middle_step_down", 1, 0, LR, RoomTags.Middle),
         Room("exit_flat", 0, 0, LR, RoomTags.Exit),
-        Room("boss_arena", 0, 0, LR, RoomTags.Boss, width: 2),
+        Wide("boss_arena", RoomTags.Boss, 2),
         Room("junction_cross", 0, 0, DoorSides.All, RoomTags.Middle),
         Room("junction_cross_high", 1, 1, DoorSides.All, RoomTags.Middle),
         Room("junction_ledges", 0, 0, DoorSides.All, RoomTags.Middle),
         Room("dead_end_cache", 0, 0, DoorSides.All, RoomTags.Side),
+        // Added in #67: shafts, corners, T-junctions, a drop, hazards, treasure and ambushes.
+        Room("shaft_vertical", 0, 0, UD, RoomTags.Middle, RoomTags.Vertical),
+        Room("shaft_ledges", 0, 0, UD, RoomTags.Middle, RoomTags.Vertical),
+        Room("corner_left_up", 0, 0, DoorSides.Left | DoorSides.Up, RoomTags.Middle, RoomTags.Vertical),
+        Room("corner_left_down", 0, 0, DoorSides.Left | DoorSides.Down, RoomTags.Middle, RoomTags.Vertical),
+        Room("corner_up_right", 0, 0, DoorSides.Up | DoorSides.Right, RoomTags.Middle, RoomTags.Vertical),
+        Room("corner_down_right", 0, 0, DoorSides.Down | DoorSides.Right, RoomTags.Middle, RoomTags.Vertical),
+        Room("t_up", 0, 0, LR | DoorSides.Up, RoomTags.Middle, RoomTags.Vertical),
+        Room("t_down", 0, 0, LR | DoorSides.Down, RoomTags.Middle, RoomTags.Vertical),
+        Room("drop_chute", 0, 0, LR | DoorSides.Down, RoomTags.Middle, RoomTags.Vertical),
+        Room("hazard_spikes", 0, 0, LR, RoomTags.Middle, RoomTags.Hazard),
+        Room("hazard_lava", 0, 0, LR, RoomTags.Middle, RoomTags.Hazard),
+        Room("treasure_vault", 0, 0, DoorSides.All, RoomTags.Side, RoomTags.Treasure),
+        Room("treasure_alcove", 0, 0, DoorSides.All, RoomTags.Side, RoomTags.Treasure),
+        Room("ambush_hall", 0, 0, LR, RoomTags.Middle, RoomTags.Ambush),
+        Room("ambush_high", 1, 1, LR, RoomTags.Middle, RoomTags.Ambush),
     };
 
     public static List<RoomDefinition> SpecialPool() => new()
@@ -543,7 +564,7 @@ public class GameRoomPoolTests
             IReadOnlyList<string> problems = GridRiftLayoutValidator.Validate(layout);
             Assert.True(problems.Count == 0, $"Seed {seed}: {string.Join("; ", problems)}");
             Assert.InRange(layout.BranchCount, 1, 3);
-            Assert.All(layout.Rooms.Where(r => r.Role == CellRole.DeadEnd), r => Assert.Equal("dead_end_cache", r.Room.Id));
+            Assert.All(layout.Rooms.Where(r => r.Role == CellRole.DeadEnd), r => Assert.True(r.Room.HasTag(RoomTags.Side), r.Room.Id));
         }
     }
 
