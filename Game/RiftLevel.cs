@@ -65,6 +65,22 @@ public partial class RiftLevel : Node2D
 
     private readonly List<Bat> _bats = new();
 
+    /// <summary>The chance (0 to 1) that a spawned enemy (ground, air or ambush) is an elite.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public double EliteChance { get; set; } = EliteRoll.DefaultChance;
+
+    /// <summary>The elite enemies spawned so far in this rift.</summary>
+    public IReadOnlyList<Enemy> Elites => _elites;
+
+    /// <summary>How many enemies have been spawned so far (ground, air and ambush), elite or not.</summary>
+    public int EnemiesSpawned { get; private set; }
+
+    private readonly List<Enemy> _elites = new();
+    private int _eliteSeed;
+
+    // Spawn numbers for the elite roll. Each kind of spawn has its own range so they never share a roll.
+    private const int AirEliteIndex = 100_000;
+    private const int AmbushEliteIndex = 200_000;
+
     /// <summary>The ore node placed at filled resource markers.</summary>
     [Export] public PackedScene? OreScene { get; set; }
 
@@ -157,6 +173,7 @@ public partial class RiftLevel : Node2D
 
     private void Build(int seed)
     {
+        _eliteSeed = seed;
         // Read each room scene's settings once, keyed by room ID.
         var scenesById = new Dictionary<string, PackedScene>();
         var definitions = new List<RoomDefinition>();
@@ -257,9 +274,11 @@ public partial class RiftLevel : Node2D
 
         Node2D spawnsParent = GetNode<Node2D>("Spawns");
         int n = 0;
+        int roomIndex = PlacedRooms.ToList().IndexOf(room);
         foreach (Marker2D marker in room.AmbushSpawns)
         {
             Node2D enemy = EnemyScene.Instantiate<Node2D>();
+            RollElite(enemy, AmbushEliteIndex + (roomIndex * 100) + n);
             enemy.Name = $"ambush_{room.Name}_{n++}";
             enemy.Position = marker.GlobalPosition;
             spawnsParent.AddChild(enemy);
@@ -404,6 +423,7 @@ public partial class RiftLevel : Node2D
 
         Node2D spawnsParent = GetNode<Node2D>("Spawns");
         IReadOnlyList<SpawnResult> results = filler.Fill(seed, points);
+        int groundIndex = 0;
         foreach (SpawnResult result in results)
         {
             PackedScene? scene = result.ContentId switch
@@ -420,6 +440,11 @@ public partial class RiftLevel : Node2D
             }
 
             Node2D spawned = scene.Instantiate<Node2D>();
+            if (result.Point.Kind == SpawnKind.Enemy)
+            {
+                RollElite(spawned, groundIndex++);
+            }
+
             spawned.Name = $"{result.ContentId}_r{result.Point.RoomIndex}_{result.Point.PointIndex}";
             spawned.Position = markers[result.Point].GlobalPosition;
             spawnsParent.AddChild(spawned);
@@ -464,6 +489,7 @@ public partial class RiftLevel : Node2D
         PhysicsDirectSpaceState2D space = GetWorld2D().DirectSpaceState;
         Node2D spawnsParent = GetNode<Node2D>("Spawns");
         float reach = BatStats.DefaultHoverHeight + BatSpawn.DefaultHeadroom;
+        int airIndex = 0;
         foreach (SpawnResult result in results)
         {
             Vector2 marker = airMarkers[result.Point].GlobalPosition;
@@ -472,13 +498,33 @@ public partial class RiftLevel : Node2D
             float ceiling = hit.Count > 0 ? marker.Y - ((Vector2)hit["position"]).Y : float.PositiveInfinity;
 
             var bat = BatScene.Instantiate<Bat>();
+            RollElite(bat, AirEliteIndex + airIndex++);
             bat.Name = $"{result.ContentId}_r{result.Point.RoomIndex}_{result.Point.PointIndex}";
             bat.Position = marker - new Vector2(0, BatSpawn.Lift(ceiling, BatStats.DefaultHoverHeight));
             spawnsParent.AddChild(bat);
             _bats.Add(bat);
         }
 
-        GD.Print($"Rift air spawns: {results.Count} bats from {airMarkers.Count} markers.");
+        GD.Print($"Rift air spawns: {results.Count} bats from {airMarkers.Count} markers. Elites so far: {_elites.Count} of {EnemiesSpawned}.");
+    }
+
+    /// <summary>
+    /// Rolls whether a freshly made enemy is an elite (<see cref="EliteRoll"/>), from the rift seed and its spawn number,
+    /// and makes it one before it enters the tree. Anything that is not an <see cref="Enemy"/> is left alone.
+    /// </summary>
+    private void RollElite(Node2D spawned, int spawnIndex)
+    {
+        if (spawned is not Enemy enemy)
+        {
+            return;
+        }
+
+        EnemiesSpawned++;
+        if (EliteRoll.Roll(_eliteSeed, spawnIndex, EliteChance) is EliteModifiers elite)
+        {
+            enemy.Elite = elite;
+            _elites.Add(enemy);
+        }
     }
 
     /// <summary>

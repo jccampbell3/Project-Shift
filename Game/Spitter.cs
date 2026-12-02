@@ -44,6 +44,7 @@ public partial class Spitter : Enemy
             PatrolSpeed = Stats.PatrolSpeed,
             KillXp = Stats.KillXp,
             ShotDamage = ShotDamage,
+            RetreatSpeed = EliteSpeed(SpitterStats.DefaultRetreatSpeed),
         };
         Brain = new SpitterBrain(SpitterStats);
         Brain.WindupStarted += () => StartWindupGlow(SpitterStats.WindupTime);
@@ -77,6 +78,16 @@ public partial class Spitter : Enemy
         var shot = ShotScene.Instantiate<EnemyShot>();
         GetParent().AddChild(shot);
         shot.Launch(ArcShot.Aimed(new Offset2(start.X, start.Y), aim, SpitterStats));
+
+        // A Vampiric elite heals when its shot lands, even though the shot hits after it was fired.
+        int damage = SpitterStats.ShotDamage;
+        shot.Finished += hit =>
+        {
+            if (hit && IsInstanceValid(this))
+            {
+                OnHitPlayer(damage);
+            }
+        };
         ShotsFired++;
     }
 }

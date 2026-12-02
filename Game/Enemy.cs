@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Shift.Core;
 
@@ -11,6 +13,9 @@ using Shift.Core;
 /// Tuning numbers come from <see cref="EnemyStats"/>; set them per enemy in the Inspector.
 /// A subclass can swap the brain (see <see cref="Spitter"/>) by overriding <see cref="SetUpBrain"/>, <see cref="UpdateBrain"/>,
 /// <see cref="IsAggro"/>, <see cref="AggroDirection"/>, <see cref="AggroVelocityX"/> and <see cref="TouchDamage"/>.
+/// Setting <see cref="Elite"/> before the enemy enters the tree makes it an elite (<see cref="EliteModifiers"/>): its
+/// stats are scaled, it glows and shows its affix name, it bursts or heals for the Explosive and Vampiric affixes, and
+/// it drops an extra loot roll.
 /// </summary>
 public partial class Enemy : CharacterBody2D
 {
@@ -37,6 +42,23 @@ public partial class Enemy : CharacterBody2D
 
     /// <summary>Where the drop appears, relative to the enemy's centre. Default is near its feet.</summary>
     [Export] public Vector2 LootOffset { get; set; } = new(0, 8);
+
+    /// <summary>The real-loot scene an elite's extra roll drops as. Defaults to ItemPickup.tscn.</summary>
+    [Export] public PackedScene? PickupScene { get; set; }
+
+    /// <summary>
+    /// Makes this enemy an elite. Set it before the enemy is added to the tree; null (the default) is a normal enemy.
+    /// </summary>
+    public EliteModifiers? Elite { get; set; }
+
+    /// <summary>True for an elite enemy.</summary>
+    public bool IsElite => Elite != null;
+
+    /// <summary>The elite glow and name label, or null for a normal enemy.</summary>
+    public EliteAura? Aura { get; private set; }
+
+    /// <summary>Health a Vampiric elite has healed from its hits so far. Handy for checks and tests.</summary>
+    public int HealedFromHits { get; private set; }
 
     private RayCast2D _ledgeRay = null!;
     private CanvasItem _visual = null!;
@@ -88,7 +110,16 @@ public partial class Enemy : CharacterBody2D
 
     public override void _Ready()
     {
+        if (Elite != null)
+        {
+            // Scale the exported numbers first, so every stats record built from them (and the brains) sees the elite values.
+            MaxHealth = Elite.ScaleHealth(MaxHealth);
+            PatrolSpeed = Elite.ScaleSpeed(PatrolSpeed);
+            KillXp = Elite.ScaleXp(KillXp);
+        }
+
         Stats = new EnemyStats { MaxHealth = MaxHealth, ContactDamage = ContactDamage, PatrolSpeed = PatrolSpeed, KillXp = KillXp };
+        Stats = Stats with { LungeSpeed = EliteSpeed(Stats.LungeSpeed) };
         Patrol = new Patrol(StartDirection);
         SetUpBrain();
 
@@ -96,7 +127,12 @@ public partial class Enemy : CharacterBody2D
         _contactArea = GetNode<Area2D>("ContactArea");
         _visual = GetNode<CanvasItem>("Visual");
         _baseColor = VisualTint.Get(_visual);
-        _halfWidth = ((RectangleShape2D)GetNode<CollisionShape2D>("Shape").Shape).Size.X / 2f;
+        Vector2 bodySize = ((RectangleShape2D)GetNode<CollisionShape2D>("Shape").Shape).Size;
+        _halfWidth = bodySize.X / 2f;
+        if (Elite != null)
+        {
+            MarkAsElite(bodySize);
+        }
 
         // The child HealthComponent is ready before this node, so apply our max health and refill.
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
@@ -209,6 +245,42 @@ public partial class Enemy : CharacterBody2D
         }
     }
 
+    /// <summary>A speed scaled for an elite (faster for Swift); unchanged for a normal enemy.</summary>
+    protected float EliteSpeed(float speed) => Elite?.ScaleSpeed(speed) ?? speed;
+
+    /// <summary>
+    /// Called when one of this enemy's attacks (touch, lunge, swoop or shot) lands on the player.
+    /// A Vampiric elite heals part of the damage.
+    /// </summary>
+    protected void OnHitPlayer(int damage)
+    {
+        if (!IsInstanceValid(this) || _dead || Elite == null)
+        {
+            return;
+        }
+
+        int heal = Elite.HealFromHit(damage);
+        if (heal <= 0 || Health.Health.IsDead)
+        {
+            return;
+        }
+
+        int before = Health.Health.CurrentHealth;
+        Health.Health.Heal(heal);
+        HealedFromHits += Health.Health.CurrentHealth - before;
+    }
+
+    /// <summary>Gives the enemy its elite glow, name label and a light tint in the affix colour.</summary>
+    private void MarkAsElite(Vector2 bodySize)
+    {
+        Aura = new EliteAura();
+        Aura.Setup(Elite!, (Mathf.Max(bodySize.X, bodySize.Y) / 2f) + 10f, (bodySize.Y / 2f) + 16f);
+        AddChild(Aura);
+
+        _baseColor = _baseColor.Lerp(EliteAura.ColorFor(Elite!.Affix) * 1.3f, 0.35f);
+        VisualTint.Set(_visual, _baseColor);
+    }
+
     /// <summary>Builds the brain from <see cref="Stats"/>. The base enemy uses <see cref="EnemyAggro"/> (chase and lunge).</summary>
     protected virtual void SetUpBrain()
     {
@@ -274,7 +346,55 @@ public partial class Enemy : CharacterBody2D
             GetParent().CallDeferred(Node.MethodName.AddChild, drop);
         }
 
+        if (Elite != null)
+        {
+            DropEliteLoot();
+            if (Elite.Explodes)
+            {
+                Explode();
+            }
+        }
+
         QueueFree();
+    }
+
+    /// <summary>The elite's extra loot roll, dropped as real pickups next to the normal drop.</summary>
+    private void DropEliteLoot()
+    {
+        PickupScene ??= GD.Load<PackedScene>("res://ItemPickup.tscn");
+        IReadOnlyList<Shift.Core.LootDrop> loot = Elite!.RollExtraLoot();
+        for (int i = 0; i < loot.Count; i++)
+        {
+            ItemPickup pickup = PickupScene.Instantiate<ItemPickup>();
+            pickup.Setup(new LootPickup(loot[i]));
+            pickup.Name = $"{Name}_EliteLoot{i}";
+            pickup.Position = Position + LootOffset + new Vector2(18 + (i * 16), -8);
+            GetParent().CallDeferred(Node.MethodName.AddChild, pickup);
+        }
+
+        GD.Print($"Elite {Elite.Name} {Name} dropped {string.Join(", ", loot.Select(d => $"{d.Quantity} {d.Item.Name}"))}.");
+    }
+
+    /// <summary>The Explosive elite's death burst: a flash, and damage to the player if they are in range.</summary>
+    private void Explode()
+    {
+        var burst = new EliteBurst { Name = $"{Name}_Burst", Position = Position };
+        GetParent().CallDeferred(Node.MethodName.AddChild, burst);
+
+        Player? player = Target != null && IsInstanceValid(Target)
+            ? Target
+            : GetTree().GetFirstNodeInGroup(Player.GroupName) as Player;
+        if (player == null || player.Health == null)
+        {
+            return;
+        }
+
+        Vector2 offset = player.GlobalPosition - GlobalPosition;
+        int damage = Elite!.BlastDamageAt(offset.X, offset.Y);
+        if (damage > 0 && player.TryTakeHit(damage))
+        {
+            GD.Print($"Explosive elite burst hit the player for {damage}.");
+        }
     }
 
     /// <summary>Moves the ledge ray to the front foot, so it checks for floor in <paramref name="direction"/>.</summary>
@@ -305,7 +425,11 @@ public partial class Enemy : CharacterBody2D
         {
             if (body is Player player)
             {
-                player.TryTakeHit(TouchDamage);
+                int damage = TouchDamage;
+                if (player.TryTakeHit(damage))
+                {
+                    OnHitPlayer(damage);
+                }
             }
         }
     }

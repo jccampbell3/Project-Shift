@@ -78,6 +78,8 @@ public partial class Bat : Enemy
             HoverSpeed = Stats.PatrolSpeed,
             KillXp = Stats.KillXp,
             SwoopDamage = SwoopDamage,
+            SwoopSpeed = EliteSpeed(BatStats.DefaultSwoopSpeed),
+            ReturnSpeed = EliteSpeed(BatStats.DefaultReturnSpeed),
         };
         Brain = new BatBrain(BatStats, StartDirection);
         Home = GlobalPosition;
