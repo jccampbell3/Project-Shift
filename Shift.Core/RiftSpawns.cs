@@ -8,6 +8,9 @@ public enum SpawnKind
 
     /// <summary>A resource such as an ore node can appear here.</summary>
     Resource,
+
+    /// <summary>A flying enemy can appear above here. Air points are the enemy markers, rolled separately.</summary>
+    Air,
 }
 
 /// <summary>One spawn marker in a placed room.</summary>
@@ -166,6 +169,9 @@ public static class RiftEnemies
     /// <summary>The content ID for the ranged Spitter.</summary>
     public const string Spitter = "spitter";
 
+    /// <summary>The content ID for the flying Bat, rolled at air spawn points.</summary>
+    public const string Bat = "bat";
+
     /// <summary>By default one enemy in four is a Spitter.</summary>
     public const int DefaultSpitterOneIn = 4;
 
@@ -189,4 +195,10 @@ public static class RiftEnemies
         ids.Add(Spitter);
         return ids.ToArray();
     }
+
+    /// <summary>
+    /// The seed for a rift's air spawns (Bats). Air points are filled in their own pass with this seed, so adding
+    /// Bats never changes which ground markers get enemies or resources.
+    /// </summary>
+    public static int AirSeed(int riftSeed) => unchecked((riftSeed * 1103515245) + 12345);
 }

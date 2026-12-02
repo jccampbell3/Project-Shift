@@ -57,7 +57,13 @@ public partial class Enemy : CharacterBody2D
     public EnemyAggro Aggro { get; private set; } = new();
 
     /// <summary>The way the enemy is facing: toward the player while after them, else the patrol's direction.</summary>
-    public int Direction => IsAggro ? AggroDirection : Patrol.Direction;
+    public virtual int Direction => IsAggro ? AggroDirection : Patrol.Direction;
+
+    /// <summary>True for a flying enemy: no gravity or ledge checks, and the brain sets the full velocity.</summary>
+    protected virtual bool Flies => false;
+
+    /// <summary>The velocity a flying enemy wants this frame. Only used when <see cref="Flies"/> is true.</summary>
+    protected virtual Vector2 FlightVelocity() => Vector2.Zero;
 
     /// <summary>True while the brain is after the player, so the patrol is ignored.</summary>
     protected virtual bool IsAggro => Aggro.IsAggro;
@@ -109,6 +115,12 @@ public partial class Enemy : CharacterBody2D
             return;
         }
 
+        if (Flies)
+        {
+            FlyStep((float)delta);
+            return;
+        }
+
         Vector2 velocity = Velocity;
 
         if (!IsOnFloor())
@@ -152,6 +164,30 @@ public partial class Enemy : CharacterBody2D
             sprite.FlipH = Direction > 0;
         }
 
+        DamageTouchingPlayer();
+    }
+
+    /// <summary>
+    /// One physics step for a flying enemy: no gravity and no ledge checks. The brain sets the whole velocity
+    /// (<see cref="FlightVelocity"/>); bumping into a wall, floor or ceiling the way it is flying calls <see cref="OnBlocked"/>.
+    /// </summary>
+    private void FlyStep(float delta)
+    {
+        UpdateAggro(delta);
+        Vector2 wanted = FlightVelocity();
+
+        // Contacts come from the last MoveAndSlide. Only count what is in the way of where it wants to go.
+        bool blocked = (IsOnWall() && GetWallNormal().X * wanted.X < 0f)
+            || (IsOnFloor() && wanted.Y > 0f)
+            || (IsOnCeiling() && wanted.Y < 0f);
+        if (blocked)
+        {
+            OnBlocked();
+            wanted = FlightVelocity();
+        }
+
+        Velocity = wanted;
+        MoveAndSlide();
         DamageTouchingPlayer();
     }
 
@@ -225,7 +261,7 @@ public partial class Enemy : CharacterBody2D
     /// This runs in the middle of the player's physics step (during the sword hit),
     /// so the drop is added deferred, after the step finishes.
     /// </summary>
-    private void OnDied()
+    protected virtual void OnDied()
     {
         _dead = true;
         _flash?.Kill();
