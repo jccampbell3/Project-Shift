@@ -25,6 +25,31 @@ public static class SaveSystem
     /// <summary>Real path of the save file on this computer, for log messages.</summary>
     public static string GlobalSavePath => ProjectSettings.GlobalizePath(SavePath);
 
+    /// <summary>True when a save file exists (it may still turn out to be damaged when read).</summary>
+    public static bool Exists() => File.Exists(GlobalSavePath);
+
+    /// <summary>
+    /// Copies the save to <c>save.json.old</c> (next to it), for example before a new game replaces it,
+    /// so the old progress can still be recovered by hand. Does nothing if there is no save.
+    /// </summary>
+    public static void BackUp()
+    {
+        string path = GlobalSavePath;
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Copy(path, path + ".old", overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Couldn't back up the save: {e.Message}");
+        }
+    }
+
     /// <summary>
     /// Writes the save. The text goes to a temporary file first and is then moved over the old save,
     /// so a crash or power cut part-way through leaves the previous save in one piece.

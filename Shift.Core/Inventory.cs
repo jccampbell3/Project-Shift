@@ -212,6 +212,22 @@ public sealed class Inventory
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Empties the inventory and sets it back to <paramref name="slotCount"/> slots (the starting size by default),
+    /// for example when a new game starts. Unlike <see cref="Clear"/>, it can also remove slots a bag added.
+    /// </summary>
+    public void ResetSlots(int slotCount = DefaultSlotCount)
+    {
+        if (slotCount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slotCount), slotCount, "Slot count must be greater than 0.");
+        }
+
+        _slots.Clear();
+        _slots.AddRange(new ItemStack?[slotCount]);
+        Changed?.Invoke();
+    }
+
     /// <summary>Adds empty slots at the end, for example from a bag upgrade.</summary>
     public void AddSlots(int extraSlots)
     {
