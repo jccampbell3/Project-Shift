@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://RiftLevel.cs" id="1_level"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
@@ -18,13 +18,28 @@
 [ext_resource type="PackedScene" path="res://Rooms/junction_cross_high.tscn" id="16_jhigh"]
 [ext_resource type="PackedScene" path="res://Rooms/junction_ledges.tscn" id="17_jledges"]
 [ext_resource type="PackedScene" path="res://Rooms/dead_end_cache.tscn" id="18_dead"]
+[ext_resource type="PackedScene" path="res://Rooms/shaft_vertical.tscn" id="19_shaft_vertical"]
+[ext_resource type="PackedScene" path="res://Rooms/shaft_ledges.tscn" id="20_shaft_ledges"]
+[ext_resource type="PackedScene" path="res://Rooms/corner_left_up.tscn" id="21_corner_left_up"]
+[ext_resource type="PackedScene" path="res://Rooms/corner_left_down.tscn" id="22_corner_left_down"]
+[ext_resource type="PackedScene" path="res://Rooms/corner_up_right.tscn" id="23_corner_up_right"]
+[ext_resource type="PackedScene" path="res://Rooms/corner_down_right.tscn" id="24_corner_down_right"]
+[ext_resource type="PackedScene" path="res://Rooms/t_up.tscn" id="25_t_up"]
+[ext_resource type="PackedScene" path="res://Rooms/t_down.tscn" id="26_t_down"]
+[ext_resource type="PackedScene" path="res://Rooms/drop_chute.tscn" id="27_drop_chute"]
+[ext_resource type="PackedScene" path="res://Rooms/hazard_spikes.tscn" id="28_hazard_spikes"]
+[ext_resource type="PackedScene" path="res://Rooms/hazard_lava.tscn" id="29_hazard_lava"]
+[ext_resource type="PackedScene" path="res://Rooms/treasure_vault.tscn" id="30_treasure_vault"]
+[ext_resource type="PackedScene" path="res://Rooms/treasure_alcove.tscn" id="31_treasure_alcove"]
+[ext_resource type="PackedScene" path="res://Rooms/ambush_hall.tscn" id="32_ambush_hall"]
+[ext_resource type="PackedScene" path="res://Rooms/ambush_high.tscn" id="33_ambush_high"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_killzone"]
 size = Vector2(4000, 200)
 
 [node name="RiftLevel" type="Node2D"]
 script = ExtResource("1_level")
-RoomScenes = [ExtResource("5_start"), ExtResource("6_mflat"), ExtResource("7_mup"), ExtResource("8_mhigh"), ExtResource("9_mdown"), ExtResource("10_mgap"), ExtResource("11_exit"), ExtResource("12_boss"), ExtResource("15_jcross"), ExtResource("16_jhigh"), ExtResource("17_jledges"), ExtResource("18_dead")]
+RoomScenes = [ExtResource("5_start"), ExtResource("6_mflat"), ExtResource("7_mup"), ExtResource("8_mhigh"), ExtResource("9_mdown"), ExtResource("10_mgap"), ExtResource("11_exit"), ExtResource("12_boss"), ExtResource("15_jcross"), ExtResource("16_jhigh"), ExtResource("17_jledges"), ExtResource("18_dead"), ExtResource("19_shaft_vertical"), ExtResource("20_shaft_ledges"), ExtResource("21_corner_left_up"), ExtResource("22_corner_left_down"), ExtResource("23_corner_up_right"), ExtResource("24_corner_down_right"), ExtResource("25_t_up"), ExtResource("26_t_down"), ExtResource("27_drop_chute"), ExtResource("28_hazard_spikes"), ExtResource("29_hazard_lava"), ExtResource("30_treasure_vault"), ExtResource("31_treasure_alcove"), ExtResource("32_ambush_hall"), ExtResource("33_ambush_high")]
 EnemyScene = ExtResource("3_enemy")
 OreScene = ExtResource("4_ore")
 ExitScene = ExtResource("13_exit")

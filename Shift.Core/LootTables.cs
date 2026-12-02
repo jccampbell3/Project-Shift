@@ -32,4 +32,15 @@ public static class LootTables
         new LootEntry(RiftShard, 1, 3, 150),
         new LootEntry(ShiftCrystal, 1, 1, 85),
         MiniBossRareEntry);
+
+    /// <summary>
+    /// What a treasure chest rolls (2-3 times per chest). Weights add up to 1000: coins 40%, copper ore 25%,
+    /// rift shards 20%, a Healing Salve 10%, shift crystal 5%.
+    /// </summary>
+    public static readonly LootTable Treasure = new(
+        new LootEntry(Coin, 15, 35, 400),
+        new LootEntry(CopperOre, 2, 5, 250),
+        new LootEntry(RiftShard, 1, 2, 200),
+        new LootEntry(Consumables.HealingSalve, 1, 1, 100),
+        new LootEntry(ShiftCrystal, 1, 1, 50));
 }

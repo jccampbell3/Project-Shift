@@ -425,11 +425,19 @@ public sealed class BranchingRiftGenerator
 
     private static int DoorCount(DoorSides doors) => DoorSidesExtensions.Singles.Count(s => (doors & s) != 0);
 
-    /// <summary>True when <paramref name="room"/> may be used for <paramref name="role"/>. Boss rooms are only used as the boss.</summary>
+    /// <summary>
+    /// True when <paramref name="room"/> may be used for <paramref name="role"/>. Boss rooms are only used as the boss, and
+    /// treasure rooms only as dead ends.
+    /// </summary>
     public static bool FitsRole(RoomDefinition room, CellRole role)
     {
         ArgumentNullException.ThrowIfNull(room);
         if (role != CellRole.Boss && room.HasTag(RoomTags.Boss))
+        {
+            return false;
+        }
+
+        if (role != CellRole.DeadEnd && room.HasTag(RoomTags.Treasure))
         {
             return false;
         }

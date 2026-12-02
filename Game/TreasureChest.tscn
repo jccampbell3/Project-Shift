@@ -1,0 +1,41 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://TreasureChestView.cs" id="1_chest"]
+[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Props/crate.png" id="2_crate"]
+[ext_resource type="PackedScene" path="res://ItemPickup.tscn" id="3_pickup"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
+size = Vector2(128, 96)
+
+[node name="TreasureChest" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_chest")
+PickupScene = ExtResource("3_pickup")
+
+[node name="InteractRange" type="CollisionShape2D" parent="."]
+position = Vector2(0, -48)
+shape = SubResource("RectangleShape2D_range")
+
+[node name="Visual" type="Sprite2D" parent="."]
+modulate = Color(1.5, 1.2, 0.45, 1)
+position = Vector2(0, -16)
+scale = Vector2(2, 2)
+texture = ExtResource("2_crate")
+
+[node name="Label" type="Label" parent="."]
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = -36.0
+text = "Treasure"
+horizontal_alignment = 1
+
+[node name="Prompt" type="Label" parent="."]
+visible = false
+offset_left = -80.0
+offset_top = -84.0
+offset_right = 80.0
+offset_bottom = -60.0
+text = "[E] Open Chest"
+horizontal_alignment = 1
