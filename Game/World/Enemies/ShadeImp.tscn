@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://Enemy.tscn" id="1_base"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/mini-demon-frames.tres" id="2_frames"]
+[ext_resource type="Script" path="res://Art/ImpArt.cs" id="9_art"]
 
 [node name="ShadeImp" instance=ExtResource("1_base")]
 MaxHealth = 80
@@ -10,9 +10,6 @@ PatrolSpeed = 102.0
 KillXp = 55
 
 [node name="Visual" parent="." index="1"]
-modulate = Color(0.7, 0.6, 1.4, 1)
-position = Vector2(0, -9)
-scale = Vector2(1.1, 1.1)
-sprite_frames = ExtResource("2_frames")
-animation = &"run"
-autoplay = "run"
+script = ExtResource("9_art")
+Skin = Color(0.45, 0.3, 0.6, 1)
+EyeColor = Color(0.7, 0.9, 1, 1)

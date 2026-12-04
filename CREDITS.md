@@ -2,11 +2,14 @@
 
 ## Art
 
-**Super Grotto Escape** by Luis Zuno ([ansimuz](https://ansimuz.itch.io/))
+All of the game's art is original and drawn in code, in one shared palette (`Game/Art/ArtPalette.cs`): the player, every enemy, the Warden, the terrain, resources, rifts, props and menus. There are no image files.
+
+### Earlier art
+
+Until the custom art pass (#89), the game used **Super Grotto Escape** by Luis Zuno ([ansimuz](https://ansimuz.itch.io/)) for the player, the slime, the mini-boss, the training dummy, the ruins tiles, the rift doorway and exit, the palm tree, the plant, the bank crate and the shop terminal.
 
 - Source: https://ansimuz.itch.io/super-grotto-escape-pack
-- License: [Creative Commons Zero v1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/). Free for personal and commercial use, with no attribution required. Credit is given here anyway, with thanks.
-- Used for: the player, slime enemy, mini-boss (Mini Demon), training dummy (Skeleton), ruins tiles, rift doorway, force-field rift exit, palm tree, plant, crate (bank) and terminal (shop).
-- Files: `Game/Assets/SuperGrottoEscape/` (only the sprites the game uses; see `LICENSE.txt` there).
+- License: [Creative Commons Zero v1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/). No attribution is required; it is credited here with thanks, since it shaped the game's early look.
+- Those files have been removed from the project now that nothing uses them.
 
-Why this pack was chosen over the others: [docs/art-research.md](docs/art-research.md).
+Why that pack was chosen at the time: [docs/art-research.md](docs/art-research.md).

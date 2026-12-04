@@ -10,8 +10,8 @@ using Shift.Core.World;
 /// </summary>
 /// <remarks>
 /// Solid cells are merged into a few big rectangles (see <see cref="AreaMap.MergeRects"/>), so even a large map only
-/// needs a few hundred collision shapes. The look comes from the biome: the same ruins block tinted green, grey or
-/// red, with grass, moss or glowing crust along every open top.
+/// needs a few hundred collision shapes. The ground is drawn as natural rock by <see cref="TerrainArt"/> in the biome's
+/// <see cref="TerrainStyle"/>: grass in the forest, moss and crystals in the caves, a glowing crust in the lava deep.
 /// </remarks>
 public partial class OverworldArea : Node2D
 {
@@ -36,10 +36,6 @@ public partial class OverworldArea : Node2D
         [Biome.LavaDeep] = ("res://World/Enemies/FireSlime.tscn", "res://World/Enemies/LavaImp.tscn"),
     };
 
-    private static readonly Texture2D BlockTexture =
-        GD.Load<Texture2D>("res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png");
-
-    private static readonly Shader TintShader = GD.Load<Shader>("res://World/BiomeTint.gdshader");
 
     private Player _player = null!;
     private Vector2 _spawn;
@@ -52,6 +48,14 @@ public partial class OverworldArea : Node2D
 
     /// <summary>The map this area was built from.</summary>
     public AreaMap Map { get; private set; } = null!;
+
+    /// <summary>How each biome's ground is drawn.</summary>
+    public static TerrainStyle StyleOf(Biome biome) => biome switch
+    {
+        Biome.Forest => TerrainStyle.Forest,
+        Biome.Caves => TerrainStyle.Caves,
+        _ => TerrainStyle.Lava,
+    };
 
     /// <summary>The look for each biome.</summary>
     public static BiomeLook LookOf(Biome biome) => biome switch
@@ -166,46 +170,7 @@ public partial class OverworldArea : Node2D
 
     private void BuildTerrain(BiomeLook look)
     {
-        var terrain = new StaticBody2D { Name = "Terrain", CollisionLayer = 1, CollisionMask = 0 };
-        var groundMaterial = new ShaderMaterial { Shader = TintShader };
-        groundMaterial.SetShaderParameter("tint", look.Ground);
-        var visuals = new Node2D { Name = "TerrainArt", ZIndex = -2 };
-        AddChild(visuals);
-        AddChild(terrain);
-
-        foreach (CellRect rect in Map.MergeRects(TileKind.Solid))
-        {
-            Rect2 px = ToPixels(rect);
-            terrain.AddChild(new CollisionShape2D
-            {
-                Position = px.GetCenter(),
-                Shape = new RectangleShape2D { Size = px.Size },
-            });
-            visuals.AddChild(new TextureRect
-            {
-                Position = px.Position,
-                Size = px.Size,
-                Texture = BlockTexture,
-                TextureRepeat = TextureRepeatEnum.Enabled,
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.Tile,
-                Material = groundMaterial,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            });
-        }
-
-        // Grass, moss or glowing crust along every open top.
-        foreach (CellRect run in Map.SurfaceRuns())
-        {
-            Rect2 px = ToPixels(run);
-            visuals.AddChild(new ColorRect
-            {
-                Position = px.Position,
-                Size = new Vector2(px.Size.X, 6),
-                Color = look.Top,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            });
-        }
+        var (_, visuals) = TerrainBuilder.Build(this, Map, Vector2.Zero, StyleOf(Map.Biome));
 
         // One-way platforms: thin planks the player can jump up through.
         var platforms = new StaticBody2D { Name = "Platforms", CollisionLayer = 1, CollisionMask = 0 };
@@ -221,14 +186,7 @@ public partial class OverworldArea : Node2D
                     Shape = new RectangleShape2D { Size = plank.Size },
                     OneWayCollision = true,
                 });
-                visuals.AddChild(new ColorRect { Position = plank.Position, Size = plank.Size, Color = look.Platform, MouseFilter = Control.MouseFilterEnum.Ignore });
-                visuals.AddChild(new ColorRect
-                {
-                    Position = plank.Position + new Vector2(0, plank.Size.Y - 3),
-                    Size = new Vector2(plank.Size.X, 3),
-                    Color = look.Platform.Darkened(0.4f),
-                    MouseFilter = Control.MouseFilterEnum.Ignore,
-                });
+                visuals.AddPlank(plank);
             }
         }
     }

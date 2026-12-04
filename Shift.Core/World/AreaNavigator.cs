@@ -30,6 +30,17 @@ public sealed record NavigatorReach
 
     /// <summary>When false, climbable walls are ignored, to check what needs climbing.</summary>
     public bool CanClimb { get; init; } = true;
+
+    /// <summary>How many cells tall the body is: 2 on the 32 px area grid, 3 on the 16 px rift room grid.</summary>
+    public int BodyHeight { get; init; } = 2;
+
+    /// <summary>
+    /// The reach on the 16 px rift room grid (<see cref="RoomGrid"/>): every distance doubled, and a body three cells tall.
+    /// </summary>
+    public static NavigatorReach RoomCells { get; } = new()
+    {
+        JumpRise = 4, JumpAcross = 8, DashAcross = 18, DashRise = 12, DashRiseDrift = 4, BodyHeight = 3,
+    };
 }
 
 /// <summary>Where the player is in the reachability search: standing on a floor, or holding a climbable wall.</summary>
@@ -42,7 +53,9 @@ public readonly record struct NavState(int X, int Y, bool Climbing);
 /// </summary>
 /// <remarks>
 /// The player is one cell wide and two cells tall; a position is the cell their feet are in. Lava cells can't be
-/// touched. The moves are simpler than real physics and a little weaker, so anything this finds is really reachable.
+/// touched. Ceiling slopes count as walls. Floor slopes can be walked into and stood in, and walking along a slope
+/// steps up or down a row, so a ramp can be climbed without jumping. The moves are simpler than real physics and a
+/// little weaker, so anything this finds is really reachable.
 /// </remarks>
 public sealed class AreaNavigator
 {
@@ -94,17 +107,30 @@ public sealed class AreaNavigator
 
     // ---- cell tests ----
 
-    private bool Blocked(int x, int y) => _map.TileAt(x, y) == TileKind.Solid;
+    private bool Blocked(int x, int y) => _map.TileAt(x, y) is TileKind.Solid or TileKind.CeilingLeft or TileKind.CeilingRight;
+
+    private bool OnSlope(int x, int y) => AreaMap.IsFloorSlope(_map.TileAt(x, y));
 
     private bool Hurts(int x, int y) => _map.TileAt(x, y) == TileKind.Lava;
 
-    /// <summary>The two cells of the body are open and not lava.</summary>
-    private bool BodyFree(int x, int y) =>
-        !Blocked(x, y) && !Blocked(x, y - 1) && !Hurts(x, y) && !Hurts(x, y - 1);
+    /// <summary>Every cell of the body (from the feet up) is open and not lava.</summary>
+    private bool BodyFree(int x, int y)
+    {
+        for (int k = 0; k < _reach.BodyHeight; k++)
+        {
+            if (Blocked(x, y - k) || Hurts(x, y - k))
+            {
+                return false;
+            }
+        }
 
-    private bool IsFloor(int x, int y) => _map.TileAt(x, y) is TileKind.Solid or TileKind.OneWay;
+        return true;
+    }
 
-    private bool CanStand(int x, int y) => BodyFree(x, y) && IsFloor(x, y + 1);
+    private bool IsFloor(int x, int y) =>
+        _map.TileAt(x, y) is TileKind.Solid or TileKind.OneWay or TileKind.SlopeUp or TileKind.SlopeDown;
+
+    private bool CanStand(int x, int y) => BodyFree(x, y) && (IsFloor(x, y + 1) || OnSlope(x, y));
 
     private bool CanHold(int x, int y) =>
         _reach.CanClimb && BodyFree(x, y)
@@ -167,6 +193,15 @@ public sealed class AreaNavigator
             foreach (NavState next in Settle(s.X + dir, s.Y))
             {
                 yield return next;
+            }
+
+            // Walking up a slope: the ground ahead is a row higher, so step up on to it.
+            if (OnSlope(s.X, s.Y) && !BodyFree(s.X + dir, s.Y))
+            {
+                foreach (NavState next in Settle(s.X + dir, s.Y - 1))
+                {
+                    yield return next;
+                }
             }
         }
 

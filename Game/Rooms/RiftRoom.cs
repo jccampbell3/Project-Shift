@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Shift.Core;
+using Shift.Core.World;
 
 /// <summary>
 /// One room chunk scene that a rift is built from. Rifts are laid out on a grid (<see cref="BranchingRiftGenerator"/>):
@@ -37,18 +38,22 @@ public partial class RiftRoom : Node2D
     public const float CellTop = CellBottom - CellHeight;
 
     /// <summary>The left edge of the shaft hole for up and down doors.</summary>
-    public const float ShaftLeft = 552f;
+    public const float ShaftLeft = RoomGrid.ShaftLeftCol * RoomGrid.CellSize;
 
     /// <summary>The right edge of the shaft hole for up and down doors.</summary>
-    public const float ShaftRight = 648f;
+    public const float ShaftRight = RoomGrid.ShaftRightCol * RoomGrid.CellSize;
 
     // The vine is a little narrower than the hole, and pokes this far above the floor of the room above,
     // so the player can climb clear of the hole and step off onto the floor beside it.
     private const float VineWidth = 64f;
     private const float VineOverhang = 56f;
-    private const float PlugThickness = 32f;
 
-    private static readonly Texture2D BlockTexture = GD.Load<Texture2D>("res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png");
+    /// <summary>
+    /// The room's ground as a <see cref="RoomGrid"/> (16 px cells from the top of the cell, every door open): natural rock
+    /// with hills, dips, ramps and rock hanging from the cave ceiling. <see cref="ApplyDoors"/> builds it.
+    /// </summary>
+    [Export] public string[] Terrain { get; set; } = System.Array.Empty<string>();
+
 
     /// <summary>The room's unique key, such as "middle_flat".</summary>
     [Export] public string RoomId { get; set; } = "";
@@ -160,32 +165,13 @@ public partial class RiftRoom : Node2D
         OpenDoors = open;
         var parent = new Node2D { Name = "Doors" };
         AddChild(parent);
-
-        if ((open & DoorSides.Left) == 0)
-        {
-            AddBlock(parent, "SealLeft", new Rect2(0, CellTop, PlugThickness, FloorY(EntryHeight) - CellTop));
-        }
-
-        if ((open & DoorSides.Right) == 0)
-        {
-            AddBlock(parent, "SealRight", new Rect2(Width - PlugThickness, CellTop, PlugThickness, FloorY(ExitHeight) - CellTop));
-        }
+        BuildTerrain(open);
 
         float shaftFloor = FloorY(ShaftHeight);
         float vineLeft = ((ShaftLeft + ShaftRight) / 2) - (VineWidth / 2);
         if ((open & DoorSides.Down) != 0)
         {
-            // Open the hole and hang a vine from just above the floor down into the room below.
-            if (GetNodeOrNull("World/DownPlug") is Node plug)
-            {
-                plug.GetParent().RemoveChild(plug);
-                plug.QueueFree();
-            }
-            else
-            {
-                GD.PushWarning($"Room '{RoomId}' opens its down door but has no World/DownPlug to remove.");
-            }
-
+            // The grid leaves the hole open; hang a vine from just above the floor down into the room below.
             AddVine(parent, "VineDown", new Rect2(vineLeft, shaftFloor - VineOverhang, VineWidth, CellBottom - (shaftFloor - VineOverhang)));
         }
 
@@ -225,23 +211,42 @@ public partial class RiftRoom : Node2D
         return boxes;
     }
 
-    private static void AddBlock(Node parent, string name, Rect2 area)
+    /// <summary>
+    /// Builds the room's ground from <see cref="Terrain"/> for the doors in <paramref name="open"/>: the closed side doors
+    /// sealed, the shaft plugged when the down door is closed and the ceiling closed over it when the up door is, as
+    /// collision and as natural rift rock. One-way platforms stay as their own bodies and are drawn as planks.
+    /// </summary>
+    private void BuildTerrain(DoorSides open)
     {
-        var body = new StaticBody2D { Name = name, Position = area.GetCenter() };
-        body.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = area.Size } });
-        body.AddChild(new TextureRect
+        if (Terrain.Length == 0)
         {
-            OffsetLeft = -area.Size.X / 2,
-            OffsetTop = -area.Size.Y / 2,
-            OffsetRight = area.Size.X / 2,
-            OffsetBottom = area.Size.Y / 2,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            Texture = BlockTexture,
-            TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Tile,
-        });
-        parent.AddChild(body);
+            GD.PushWarning($"Room '{RoomId}' has no Terrain grid.");
+            return;
+        }
+
+        string[] rows = RoomGrid.Apply(Terrain, EntryHeight, ExitHeight, ShaftHeight, open);
+
+        // Vines are separate climb zones (added below), so the grid only needs rock and air here.
+        for (int i = 0; i < rows.Length; i++)
+        {
+            rows[i] = rows[i].Replace('H', '.');
+        }
+
+        var origin = new Vector2(0, CellTop);
+        var (_, art) = TerrainBuilder.Build(
+            this, AreaMap.FromGrid(RoomId, rows), origin, TerrainStyle.RiftRock, outsideSolid: false, cellSize: RoomGrid.CellSize);
+        foreach (Node node in FindChildren("*", nameof(StaticBody2D), recursive: true, owned: false))
+        {
+            foreach (Node child in node.GetChildren())
+            {
+                if (child is CollisionShape2D { OneWayCollision: true, Shape: RectangleShape2D box } shape)
+                {
+                    Vector2 size = box.Size;
+                    Vector2 centre = ToLocal(shape.GlobalPosition) - origin;
+                    art.AddPlank(new Rect2(centre - (size / 2f), size));
+                }
+            }
+        }
     }
 
     private static void AddVine(Node parent, string name, Rect2 area)

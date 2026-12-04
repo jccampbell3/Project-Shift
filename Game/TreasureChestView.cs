@@ -81,6 +81,10 @@ public partial class TreasureChestView : Area2D
         _prompt.Visible = false;
         _label.Text = "Opened";
         _visual.Modulate = OpenTint;
+        if (_visual is PropArt art)
+        {
+            art.Open = true;
+        }
         DropLoot(loot);
         GD.Print($"Treasure chest opened: {string.Join(", ", System.Linq.Enumerable.Select(loot, d => $"{d.Quantity} {d.Item.Name}"))}");
         Opened?.Invoke(loot);

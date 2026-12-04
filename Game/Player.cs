@@ -30,7 +30,7 @@ public partial class Player : CharacterBody2D
     private static readonly Color DashGhostColor = new(0.55f, 0.85f, 1f, 0.55f);
     private static readonly Color ChannelColor = new(0.75f, 0.55f, 1f);
 
-    private AnimatedSprite2D _sprite = null!;
+    private PlayerArt _art = null!;
     private float _hurtPoseLeft;
     private Node2D _swordPivot = null!;
     private ColorRect _sword = null!;
@@ -219,7 +219,8 @@ public partial class Player : CharacterBody2D
     public override void _Ready()
     {
         AddToGroup(GroupName);
-        _sprite = GetNode<AnimatedSprite2D>("Sprite");
+        GroundMovement.Apply(this);
+        _art = GetNode<PlayerArt>("Art");
         Health = GetNode<HealthComponent>(nameof(HealthComponent));
         Health.Died += OnDied;
         BaseMaxHealth = Health.MaxHealth;
@@ -764,13 +765,16 @@ public partial class Player : CharacterBody2D
         // Blink by fading the sprite on and off while hits are being ignored.
         bool dim = Invulnerability.IsActive && (int)(Invulnerability.TimeLeft * BlinkRate) % 2 == 0;
         Color tint = HubTeleport.IsChanneling ? ChannelColor : Colors.White;
-        _sprite.Modulate = dim ? tint with { A = 0.3f } : tint;
+        _art.Modulate = dim ? tint with { A = 0.3f } : tint;
     }
 
+    /// <summary>The player's drawing (<see cref="PlayerArt"/>). Its pose follows what the body is doing.</summary>
+    public PlayerArt Art => _art;
+
     /// <summary>
-    /// Picks the sprite animation from what the body is doing: hurt just after a hit, jump (rising or
-    /// falling frame) in the air or on a wall, run while moving on the floor, otherwise idle. Only the look changes;
-    /// movement and collision don't depend on it.
+    /// Picks the drawing's pose from what the body is doing: hurt just after a hit, climbing on a wall, rising or
+    /// falling in the air, running while moving on the floor, otherwise idle. Only the look changes; movement and
+    /// collision don't depend on it.
     /// </summary>
     private void UpdateAnimation(float delta)
     {
@@ -778,48 +782,43 @@ public partial class Player : CharacterBody2D
 
         if (Mathf.Abs(Velocity.X) > RunAnimationThreshold)
         {
-            _sprite.FlipH = Velocity.X < 0f;
+            _art.FacingLeft = Velocity.X < 0f;
         }
-        else if (Mathf.Abs(Velocity.X) <= RunAnimationThreshold && !Climbing.IsClimbing)
+        else if (!Climbing.IsClimbing)
         {
-            _sprite.FlipH = _facing < 0;
+            _art.FacingLeft = _facing < 0;
         }
 
-        if (_hurtPoseLeft > 0f)
-        {
-            Play("hurt");
-        }
-        else if (Climbing.IsClimbing)
-        {
-            // No climb art in the pack: hold the jump pose, swapping frames as the player moves.
-            Play("jump");
-            _sprite.Frame = Mathf.Abs(Velocity.Y) > 1f && (int)(GlobalPosition.Y / 16f) % 2 == 0 ? 1 : 0;
-        }
-        else if (!IsOnFloor())
-        {
-            Play("jump");
-            _sprite.Frame = Velocity.Y < 0f ? 0 : 1;
-        }
-        else
-        {
-            Play(Mathf.Abs(Velocity.X) > RunAnimationThreshold ? "run" : "idle");
-        }
+        _art.RunAmount = Mathf.Clamp(Mathf.Abs(Velocity.X) / Mathf.Max(RunSpeed, 1f), 0f, 1f);
+        _art.Pose = PoseFor(_hurtPoseLeft > 0f, Climbing.IsClimbing, Mathf.Abs(Velocity.Y) > 1f, IsOnFloor(), Velocity);
     }
 
-    private void Play(string animation)
+    /// <summary>The pose for these body states.</summary>
+    private static PlayerPose PoseFor(bool hurt, bool climbing, bool climbMoving, bool onFloor, Vector2 velocity)
     {
-        if (_sprite.Animation != animation)
+        if (hurt)
         {
-            _sprite.Play(animation);
+            return PlayerPose.Hurt;
         }
+
+        if (climbing)
+        {
+            return climbMoving ? PlayerPose.Climb : PlayerPose.Rise;
+        }
+
+        if (!onFloor)
+        {
+            return velocity.Y < 0f ? PlayerPose.Rise : PlayerPose.Fall;
+        }
+
+        return Mathf.Abs(velocity.X) > RunAnimationThreshold ? PlayerPose.Run : PlayerPose.Idle;
     }
 
-    /// <summary>Copies of the sprite left along a dash, fading out quickly.</summary>
+    /// <summary>Still copies of the drawing left along a dash, fading out quickly.</summary>
     private void LeaveDashGhosts(Vector2 from, Vector2 to)
     {
         Node? parent = GetParent();
-        Texture2D? frame = _sprite.SpriteFrames?.GetFrameTexture(_sprite.Animation, _sprite.Frame);
-        if (parent == null || frame == null)
+        if (parent == null)
         {
             return;
         }
@@ -827,15 +826,10 @@ public partial class Player : CharacterBody2D
         for (int i = 0; i < DashGhosts; i++)
         {
             float t = i / (float)DashGhosts;
-            var ghost = new Sprite2D
-            {
-                Texture = frame,
-                GlobalPosition = from.Lerp(to, t) + _sprite.Position,
-                Scale = _sprite.Scale,
-                FlipH = _sprite.FlipH,
-                Modulate = DashGhostColor with { A = DashGhostColor.A * (0.4f + (0.6f * t)) },
-            };
+            PlayerArt ghost = _art.MakeGhost();
+            ghost.Modulate = DashGhostColor with { A = DashGhostColor.A * (0.4f + (0.6f * t)) };
             parent.AddChild(ghost);
+            ghost.GlobalPosition = from.Lerp(to, t) + _art.Position;
             Tween fade = ghost.CreateTween();
             fade.TweenProperty(ghost, "modulate:a", 0f, 0.25f);
             fade.TweenCallback(Callable.From(ghost.QueueFree));

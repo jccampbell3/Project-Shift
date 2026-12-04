@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://Warden.cs" id="99_warden"]
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
@@ -15,16 +15,6 @@
 [ext_resource type="PackedScene" path="res://TreeNode.tscn" id="12_tree"]
 [ext_resource type="PackedScene" path="res://Workbench.tscn" id="13_workbench"]
 [ext_resource type="Script" path="res://CraftingPanel.cs" id="14_craftingpanel"]
-[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png" id="90_ruins"]
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
-size = Vector2(3000, 64)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform"]
-size = Vector2(200, 24)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
-size = Vector2(64, 1200)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_killzone"]
 size = Vector2(6000, 200)
@@ -33,176 +23,6 @@ size = Vector2(6000, 200)
 script = ExtResource("1_hub")
 
 [node name="World" type="Node2D" parent="."]
-
-[node name="Ground" type="StaticBody2D" parent="World"]
-position = Vector2(0, 132)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Ground"]
-shape = SubResource("RectangleShape2D_ground")
-
-[node name="Visual" type="TextureRect" parent="World/Ground"]
-offset_left = -1500.0
-offset_top = -32.0
-offset_right = 1500.0
-offset_bottom = 32.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="WallLeft" type="StaticBody2D" parent="World"]
-position = Vector2(-1532, -468)
-
-[node name="Shape" type="CollisionShape2D" parent="World/WallLeft"]
-shape = SubResource("RectangleShape2D_wall")
-
-[node name="Visual" type="TextureRect" parent="World/WallLeft"]
-offset_left = -32.0
-offset_top = -600.0
-offset_right = 32.0
-offset_bottom = 600.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="WallRight" type="StaticBody2D" parent="World"]
-position = Vector2(1532, -468)
-
-[node name="Shape" type="CollisionShape2D" parent="World/WallRight"]
-shape = SubResource("RectangleShape2D_wall")
-
-[node name="Visual" type="TextureRect" parent="World/WallRight"]
-offset_left = -32.0
-offset_top = -600.0
-offset_right = 32.0
-offset_bottom = 600.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform1" type="StaticBody2D" parent="World"]
-position = Vector2(-1100, 52)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform1"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform1"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform2" type="StaticBody2D" parent="World"]
-position = Vector2(-850, -8)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform2"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform2"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform3" type="StaticBody2D" parent="World"]
-position = Vector2(-600, 52)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform3"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform3"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform4" type="StaticBody2D" parent="World"]
-position = Vector2(400, 52)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform4"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform4"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform5" type="StaticBody2D" parent="World"]
-position = Vector2(650, -8)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform5"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform5"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform6" type="StaticBody2D" parent="World"]
-position = Vector2(900, -68)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform6"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform6"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Platform7" type="StaticBody2D" parent="World"]
-position = Vector2(1150, 52)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Platform7"]
-shape = SubResource("RectangleShape2D_platform")
-
-[node name="Visual" type="TextureRect" parent="World/Platform7"]
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
 
 [node name="PlayerSpawn" type="Marker2D" parent="."]
 position = Vector2(0, 70)
@@ -227,7 +47,7 @@ position = Vector2(150, 76)
 [node name="Gates" type="Node2D" parent="."]
 
 [node name="WestGate" type="Area2D" parent="Gates"]
-position = Vector2(-1470, 100)
+position = Vector2(-1470, 36)
 script = ExtResource("4_gate")
 GateName = "west"
 TargetArea = "forest_edge"
@@ -247,7 +67,7 @@ ArrivalOffset = Vector2(-190, -30)
 GlowColor = Color(0.6, 0.85, 1, 0.3)
 
 [node name="BankChest" parent="." instance=ExtResource("6_bank")]
-position = Vector2(-1350, 100)
+position = Vector2(-1350, 36)
 
 [node name="ResourceNodes" type="Node2D" parent="."]
 
@@ -255,13 +75,13 @@ position = Vector2(-1350, 100)
 position = Vector2(-150, 100)
 
 [node name="OreNodePlatform" parent="ResourceNodes" instance=ExtResource("5_ore")]
-position = Vector2(-1100, 40)
+position = Vector2(-1056, 4)
 
 [node name="PlantNodeGround" parent="ResourceNodes" instance=ExtResource("11_plant")]
 position = Vector2(250, 100)
 
 [node name="PlantNodePlatform" parent="ResourceNodes" instance=ExtResource("11_plant")]
-position = Vector2(900, -80)
+position = Vector2(864, -92)
 
 [node name="TreeNodeGround" parent="ResourceNodes" instance=ExtResource("12_tree")]
 position = Vector2(-450, 100)

@@ -94,9 +94,9 @@ public partial class Warden : Area2D
 
     public override void _Draw()
     {
-        var robe = new Color(0.28f, 0.2f, 0.42f);
-        var robeDark = new Color(0.19f, 0.13f, 0.3f);
-        var trim = new Color(0.75f, 0.6f, 0.3f);
+        var robe = ArtPalette.Purple;
+        var robeDark = ArtPalette.PurpleDark;
+        var trim = ArtPalette.Trim;
 
         // Robe: a tall trapezoid down to the ground (y = 0 is the floor).
         DrawColoredPolygon(new[] { new Vector2(-16, -52), new Vector2(16, -52), new Vector2(22, 0), new Vector2(-22, 0) }, robe);
@@ -105,18 +105,18 @@ public partial class Warden : Area2D
 
         // Hood with a shadowed face and two glowing eyes.
         DrawCircle(new Vector2(0, -62), 14, robe);
-        DrawCircle(new Vector2(0, -60), 9, new Color(0.06f, 0.05f, 0.09f));
-        var eye = new Color(0.7f, 0.9f, 1f);
+        DrawCircle(new Vector2(0, -60), 9, ArtPalette.Outline);
+        var eye = ArtPalette.Eye;
         DrawCircle(new Vector2(-3.5f, -61), 1.6f, eye);
         DrawCircle(new Vector2(3.5f, -61), 1.6f, eye);
 
         // Staff and a lantern that sways and glows.
-        DrawLine(new Vector2(-24, 0), new Vector2(-24, -84), new Color(0.45f, 0.3f, 0.15f), 3f);
+        DrawLine(new Vector2(-24, 0), new Vector2(-24, -84), ArtPalette.Wood, 3f);
         float sway = Mathf.Sin(_time * 1.6f) * 3f;
         var lantern = new Vector2(-24 + sway, -74);
         DrawLine(new Vector2(-24, -84), lantern + new Vector2(0, -5), trim, 1.5f);
         float glow = 0.18f + (0.06f * Mathf.Sin(_time * 4f));
-        DrawCircle(lantern, 16, new Color(1f, 0.75f, 0.35f, glow));
+        DrawCircle(lantern, 16, new Color(ArtPalette.Lantern, glow));
         DrawRect(new Rect2(lantern + new Vector2(-4, -5), new Vector2(8, 10)), new Color(1f, 0.85f, 0.45f));
         DrawRect(new Rect2(lantern + new Vector2(-4, -5), new Vector2(8, 10)), trim, false, 1.5f);
     }

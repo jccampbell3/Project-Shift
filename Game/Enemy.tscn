@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://Enemy.cs" id="1_enemy"]
 [ext_resource type="Script" path="res://HealthComponent.cs" id="2_health"]
 [ext_resource type="PackedScene" path="res://LootDrop.tscn" id="3_loot"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/slime-frames.tres" id="4_frames"]
+[ext_resource type="Script" path="res://Art/SlimeArt.cs" id="9_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(32, 32)
@@ -20,12 +20,8 @@ LootScene = ExtResource("3_loot")
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_body")
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -16)
-scale = Vector2(2, 2)
-sprite_frames = ExtResource("4_frames")
-animation = &"move"
-autoplay = "move"
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("9_art")
 
 [node name="LedgeRay" type="RayCast2D" parent="."]
 position = Vector2(20, 0)

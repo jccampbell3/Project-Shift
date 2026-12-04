@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://ResourceNodeView.cs" id="1_view"]
-[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ore-rock.png" id="2_rock"]
+[ext_resource type="Script" path="res://Art/ResourceArt.cs" id="2_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
 size = Vector2(96, 64)
@@ -10,15 +10,15 @@ size = Vector2(96, 64)
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("1_view")
+ReadyColor = Color(1, 1, 1, 1)
+DepletedColor = Color(0.72, 0.72, 0.78, 1)
 
 [node name="InteractRange" type="CollisionShape2D" parent="."]
 position = Vector2(0, -32)
 shape = SubResource("RectangleShape2D_range")
 
-[node name="Visual" type="Sprite2D" parent="."]
-position = Vector2(0, -16)
-scale = Vector2(2, 2)
-texture = ExtResource("2_rock")
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_art")
 
 [node name="Prompt" type="Label" parent="."]
 visible = false

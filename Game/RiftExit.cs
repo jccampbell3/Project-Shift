@@ -80,6 +80,10 @@ public partial class RiftExit : Area2D
     private void UpdateLook()
     {
         Modulate = Locked ? LockedTint : Colors.White;
+        if (GetNodeOrNull<PropArt>("Field") is { } field)
+        {
+            field.Locked = Locked;
+        }
         _prompt.Text = Locked ? LockedText : OpenPrompt;
     }
 

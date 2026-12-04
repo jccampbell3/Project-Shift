@@ -9,4 +9,5 @@ PatrolSpeed = 75.0
 KillXp = 30
 
 [node name="Visual" parent="." index="1"]
-modulate = Color(0.55, 0.75, 1.35, 1)
+Jelly = Color(0.38, 0.5, 0.92, 0.95)
+Core = Color(0.55, 0.95, 1, 1)

@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" path="res://Enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://Spitter.cs" id="2_spitter"]
 [ext_resource type="PackedScene" path="res://EnemyShot.tscn" id="3_shot"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/skeleton-idle-frames.tres" id="4_frames"]
+[ext_resource type="Script" path="res://Art/SpitterArt.cs" id="9_art"]
 
 [node name="Spitter" instance=ExtResource("1_base")]
 script = ExtResource("2_spitter")
@@ -14,9 +14,4 @@ KillXp = 25
 ShotScene = ExtResource("3_shot")
 
 [node name="Visual" parent="." index="1"]
-modulate = Color(0.6, 1.35, 0.55, 1)
-position = Vector2(0, -8)
-scale = Vector2(1.5, 1.5)
-sprite_frames = ExtResource("4_frames")
-animation = &"idle"
-autoplay = "idle"
+script = ExtResource("9_art")

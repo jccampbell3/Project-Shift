@@ -40,7 +40,8 @@ public partial class TrainingDummy : StaticBody2D
             return;
         }
 
-        // Flash red, then fade back to the normal colour.
+        // Wobble on its post, flash red, then fade back to the normal colour.
+        (_visual as EnemyArt)?.Jolt();
         _flash?.Kill();
         VisualTint.Set(_visual, HitColor);
         _flash = CreateTween();

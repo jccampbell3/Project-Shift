@@ -8,5 +8,8 @@ ItemName = "Ember Bloom"
 BaseGatherTime = 4.5
 RespawnTime = 14.0
 XpReward = 9
-ReadyColor = Color(1.7, 0.75, 0.3, 1)
-DepletedColor = Color(0.35, 0.2, 0.15, 1)
+
+[node name="Visual" parent="." index="1"]
+Look = 4
+Main = Color(1, 0.5, 0.15, 1)
+Accent = Color(1, 0.85, 0.4, 1)
