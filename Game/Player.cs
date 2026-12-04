@@ -139,9 +139,29 @@ public partial class Player : CharacterBody2D
             }
 
             _isBusy = value;
+            if (!value)
+            {
+                _freedOnPhysicsFrame = Engine.GetPhysicsFrames();
+            }
+
             BusyChanged?.Invoke(value);
         }
     }
+
+    /// <summary>
+    /// Physics steps after a panel closes during which interact and attack presses are ignored. The key that closed
+    /// the panel (E on the last dialogue line, a click) can still read as "just pressed" on the next step, and would
+    /// otherwise open the same thing again or swing the sword.
+    /// </summary>
+    private const ulong PressGraceSteps = 3;
+
+    private ulong _freedOnPhysicsFrame;
+
+    /// <summary>True right after a panel closed, while the press that closed it must not count again.</summary>
+    private bool JustFreed => _freedOnPhysicsFrame > 0 && Engine.GetPhysicsFrames() - _freedOnPhysicsFrame < PressGraceSteps;
+
+    /// <summary>True when <paramref name="action"/> was just pressed and may be used (not busy, not the closing press).</summary>
+    private bool FreshPress(string action) => !IsBusy && !JustFreed && Input.IsActionJustPressed(action);
 
     /// <summary>Fires when <see cref="IsBusy"/> changes, with the new value.</summary>
     public event System.Action<bool>? BusyChanged;
@@ -416,7 +436,7 @@ public partial class Player : CharacterBody2D
         UpdateAnimation(dt);
         UpdateChannelBar();
 
-        if (!busy && Input.IsActionJustPressed("interact"))
+        if (!busy && FreshPress("interact"))
         {
             TryInteract();
         }
@@ -851,7 +871,7 @@ public partial class Player : CharacterBody2D
     {
         Melee.Update(delta);
 
-        if (!IsBusy && Input.IsActionJustPressed("attack"))
+        if (FreshPress("attack"))
         {
             TryAttackToward(GetGlobalMousePosition());
         }
@@ -927,7 +947,7 @@ public partial class Player : CharacterBody2D
     {
         Ranged.Update(delta);
 
-        if (!IsBusy && Input.IsActionJustPressed("ranged_attack"))
+        if (FreshPress("ranged_attack"))
         {
             TryShootToward(GetGlobalMousePosition());
         }
