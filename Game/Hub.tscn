@@ -1,5 +1,6 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
+[ext_resource type="Script" path="res://Warden.cs" id="99_warden"]
 [ext_resource type="Script" path="res://Hub.cs" id="1_hub"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://TrainingDummy.tscn" id="3_dummy"]
@@ -205,6 +206,10 @@ stretch_mode = 1
 
 [node name="PlayerSpawn" type="Marker2D" parent="."]
 position = Vector2(0, 70)
+
+[node name="Warden" type="Area2D" parent="."]
+position = Vector2(60, 100)
+script = ExtResource("99_warden")
 
 [node name="ShopStall" parent="." instance=ExtResource("9_shop")]
 position = Vector2(-300, 100)

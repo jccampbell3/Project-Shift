@@ -394,6 +394,12 @@ public partial class RiftLevel : Node2D
     {
         Boss = null;
         ExitAfterBoss?.Unlock();
+
+        // The story moves on: the Warden has new lines once a guardian falls.
+        if (GameState.Instance.Story.MarkBossBeaten())
+        {
+            GD.Print("First rift guardian beaten. The Warden has something new to say.");
+        }
     }
 
     private void FillSpawns(int seed, IReadOnlyList<RiftRoom> rooms)

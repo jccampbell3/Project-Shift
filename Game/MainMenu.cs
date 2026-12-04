@@ -5,8 +5,8 @@ using Shift.Core;
 /// <summary>
 /// The title screen, and the first scene the game opens on. It shows Continue (only when a save exists), New Game,
 /// Controls and Quit (<see cref="MainMenuModel"/>). Continue goes to the area the save was made in. New Game asks
-/// for confirmation when a save exists, backs that save up as <c>save.json.old</c>, wipes progress and starts in
-/// the hub. While the menu shows, nothing is saved (<see cref="GameState.InMainMenu"/>). The UI is built in code.
+/// for confirmation when a save exists, backs that save up as <c>save.json.old</c>, wipes progress and plays the story
+/// intro (<see cref="IntroScreen"/>) before the hub. While the menu shows, nothing is saved (<see cref="GameState.InMainMenu"/>). The UI is built in code.
 /// </summary>
 public partial class MainMenu : Control
 {
@@ -84,13 +84,28 @@ public partial class MainMenu : Control
         StartNewGame();
     }
 
-    /// <summary>Backs up any save, wipes progress, and starts a fresh game in the hub (which saves on arrival).</summary>
+    /// <summary>
+    /// Backs up any save, wipes progress, and starts a fresh game: the story intro first (nothing is saved while it
+    /// shows), then the hub, which saves on arrival.
+    /// </summary>
     public void StartNewGame()
     {
+        if (_leaving)
+        {
+            return;
+        }
+
         SaveSystem.BackUp();
         GameState.Instance.StartNewGame();
         GD.Print("Started a new game.");
-        Leave(AreaLoader.HubId);
+        if (GameState.Instance.Story.IntroSeen)
+        {
+            Leave(AreaLoader.HubId);
+            return;
+        }
+
+        _leaving = true;
+        GetTree().ChangeSceneToFile(IntroScreen.ScenePath);
     }
 
     private void Leave(string areaId)

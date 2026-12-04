@@ -15,7 +15,7 @@ public enum TutorialAction
     /// <summary>Dashing with Shift.</summary>
     Dash,
 
-    /// <summary>Using something with E (the bank, shop, workbench, a rift or a resource node).</summary>
+    /// <summary>Using something with E (the Warden, bank, shop, workbench, a rift or a resource node).</summary>
     Interact,
 
     /// <summary>Showing or hiding the details (skills, inventory, keep slots) with Tab.</summary>
@@ -43,7 +43,7 @@ public sealed class Tutorial
         new(TutorialAction.Jump, "Jump", "Jump with Space. Press it again in the air to double jump."),
         new(TutorialAction.Attack, "Attack", "Swing your sword with the left mouse button. It aims at the mouse."),
         new(TutorialAction.Dash, "Dash", "Dash with Shift. Hold A, D, W or S to choose the direction."),
-        new(TutorialAction.Interact, "Interact", "Walk up to the bank chest, the shop or the workbench and press E to use it."),
+        new(TutorialAction.Interact, "Interact", "Walk up to the Warden and press E to talk. E also opens the shop, the bank and rifts."),
         new(TutorialAction.ToggleDetails, "Details", "Press Tab to show your skills and inventory. Press it again to hide them."),
     };
 

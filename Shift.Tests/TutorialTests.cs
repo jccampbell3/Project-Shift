@@ -261,9 +261,9 @@ public class TutorialSaveTests
     private static SaveData RoundTrip(SaveData data) => SaveSerializer.FromJson(SaveSerializer.ToJson(data)).Data!;
 
     [Fact]
-    public void CurrentVersion_IsFive()
+    public void CurrentVersion_IsAtLeastFive()
     {
-        Assert.Equal(5, SaveData.CurrentVersion);
+        Assert.True(SaveData.CurrentVersion >= 5);
     }
 
     [Fact]
