@@ -10,5 +10,8 @@ ActionVerb = "Mine"
 BaseGatherTime = 3.0
 RespawnTime = 10.0
 XpReward = 5
-ReadyColor = Color(1.4, 0.85, 0.5, 1)
-DepletedColor = Color(0.35, 0.35, 0.4, 1)
+
+[node name="Visual" parent="." index="1"]
+Look = 0
+Main = Color(0.3, 0.28, 0.38, 1)
+Accent = Color(0.88, 0.52, 0.3, 1)

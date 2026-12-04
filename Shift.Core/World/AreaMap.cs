@@ -19,6 +19,31 @@ public enum TileKind
 
     /// <summary>Lava. It isn't solid; touching it hurts and bounces the player out.</summary>
     Lava,
+
+    /// <summary>A floor slope rising to the right (<c>/</c>): the lower-right half of the cell is solid.</summary>
+    SlopeUp,
+
+    /// <summary>A floor slope falling to the right (<c>\</c>): the lower-left half of the cell is solid.</summary>
+    SlopeDown,
+
+    /// <summary>A ceiling slope (<c>{</c>): the upper-left half of the cell is solid, so the ceiling rises to the right.</summary>
+    CeilingLeft,
+
+    /// <summary>A ceiling slope (<c>}</c>): the upper-right half of the cell is solid, so the ceiling falls to the right.</summary>
+    CeilingRight,
+}
+
+/// <summary>
+/// A straight diagonal run of slope cells of one kind. <see cref="Start"/> is its leftmost cell; <c>/</c> and
+/// <c>{</c> runs go up and right from there, <c>\</c> and <c>}</c> runs go down and right.
+/// </summary>
+public readonly record struct SlopeRun(TileKind Kind, Cell Start, int Length)
+{
+    /// <summary>True for runs that climb to the right (<c>/</c> and <c>{</c>).</summary>
+    public bool Rises => Kind is TileKind.SlopeUp or TileKind.CeilingLeft;
+
+    /// <summary>The cell <paramref name="i"/> steps along the run.</summary>
+    public Cell CellAt(int i) => new(Start.X + i, Rises ? Start.Y - i : Start.Y + i);
 }
 
 /// <summary>The biome an area belongs to. It picks the look and which enemies the map's enemy symbols become.</summary>
@@ -70,6 +95,7 @@ public sealed record MapEntity(char Symbol, Cell Cell);
 /// <item>Lines starting with <c>//</c> are comments.</item>
 /// </list>
 /// <para>Grid symbols: <c>#</c> solid, <c>=</c> one-way platform, <c>H</c> climbable wall, <c>L</c> lava,
+/// <c>/</c> and <c>\</c> floor slopes (rising and falling to the right), <c>{</c> and <c>}</c> ceiling slopes,
 /// <c>.</c> or space air, <c>S</c> the default spawn, <c>1</c>-<c>9</c> gate cells, and the entities in
 /// <see cref="EntitySymbols"/>.</para>
 /// </remarks>
@@ -247,8 +273,162 @@ public sealed class AreaMap
         '=' => TileKind.OneWay,
         'H' => TileKind.Climb,
         'L' => TileKind.Lava,
+        '/' => TileKind.SlopeUp,
+        '\\' => TileKind.SlopeDown,
+        '{' => TileKind.CeilingLeft,
+        '}' => TileKind.CeilingRight,
         _ => TileKind.Air,
     };
+
+    /// <summary>True for the two floor slopes, which can be walked on.</summary>
+    public static bool IsFloorSlope(TileKind kind) => kind is TileKind.SlopeUp or TileKind.SlopeDown;
+
+    /// <summary>True for any of the four slope kinds.</summary>
+    public static bool IsSlope(TileKind kind) =>
+        kind is TileKind.SlopeUp or TileKind.SlopeDown or TileKind.CeilingLeft or TileKind.CeilingRight;
+
+    /// <summary>
+    /// Every slope cell grouped into straight diagonal runs of the same kind, so each run can be one collision shape.
+    /// </summary>
+    public IReadOnlyList<SlopeRun> SlopeRuns()
+    {
+        var used = new bool[Width, Height];
+        var runs = new List<SlopeRun>();
+        for (int x = 0; x < Width; x++)
+        {
+            for (int y = 0; y < Height; y++)
+            {
+                TileKind kind = TileAt(x, y);
+                if (used[x, y] || !IsSlope(kind))
+                {
+                    continue;
+                }
+
+                // Walk back to the leftmost cell of this diagonal, then forward to its end.
+                bool rises = kind is TileKind.SlopeUp or TileKind.CeilingLeft;
+                int dy = rises ? -1 : 1;
+                int sx = x, sy = y;
+                while (InBounds(sx - 1, sy - dy) && TileAt(sx - 1, sy - dy) == kind && !used[sx - 1, sy - dy])
+                {
+                    sx--;
+                    sy -= dy;
+                }
+
+                int length = 0;
+                while (InBounds(sx + length, sy + (dy * length)) && TileAt(sx + length, sy + (dy * length)) == kind)
+                {
+                    used[sx + length, sy + (dy * length)] = true;
+                    length++;
+                }
+
+                runs.Add(new SlopeRun(kind, new Cell(sx, sy), length));
+            }
+        }
+
+        return runs;
+    }
+
+    /// <summary>
+    /// The collision triangle for a slope run, in pixels: the run's diagonal plus the solid rock it rests against (below
+    /// a floor slope, above a ceiling slope). <see cref="Parse"/> checks that rock really is solid.
+    /// </summary>
+    public static (float X, float Y)[] SlopeTriangle(SlopeRun run)
+    {
+        int n = run.Length;
+        int x = run.Start.X, y = run.Start.Y;
+        (float, float) P(int cx, int cy) => (cx * TileSize, cy * TileSize);
+        return run.Kind switch
+        {
+            // Diagonal from the first cell's bottom-left to the last cell's top-right.
+            TileKind.SlopeUp => new[] { P(x, y + 1), P(x + n, y - n + 1), P(x + n, y + 1) },
+            TileKind.CeilingLeft => new[] { P(x, y + 1), P(x + n, y - n + 1), P(x, y - n + 1) },
+
+            // Diagonal from the first cell's top-left to the last cell's bottom-right.
+            TileKind.SlopeDown => new[] { P(x, y), P(x + n, y + n), P(x, y + n) },
+            _ => new[] { P(x, y), P(x + n, y + n), P(x + n, y) },
+        };
+    }
+
+    /// <summary>
+    /// The cells that lie fully inside a slope run's collision triangle (the rock it rests against), which must be solid
+    /// or slope cells of the same run.
+    /// </summary>
+    public static IEnumerable<Cell> SupportCells(SlopeRun run)
+    {
+        int n = run.Length;
+        for (int i = 0; i < n; i++)
+        {
+            Cell c = run.CellAt(i);
+            // The cells between this slope cell and the triangle's flat side: below a floor slope, above a ceiling one.
+            // On "/" and "}" runs that side gets longer along the run; on "\" and "{" runs it gets shorter.
+            bool towardsBottom = run.Kind is TileKind.SlopeUp or TileKind.SlopeDown;
+            int count = run.Kind is TileKind.SlopeUp or TileKind.CeilingRight ? i : n - 1 - i;
+
+            for (int k = 1; k <= count; k++)
+            {
+                yield return new Cell(c.X, towardsBottom ? c.Y + k : c.Y - k);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A terrain-only map from grid rows (no header, gates or entities), such as a rift room's ground. Only terrain
+    /// symbols are allowed (<c>#</c>, <c>=</c>, <c>H</c>, <c>L</c>, slopes and air), slopes must rest on rock, and the
+    /// spawn is the first air cell. Throws <see cref="FormatException"/> when something is wrong.
+    /// </summary>
+    public static AreaMap FromGrid(string id, IReadOnlyList<string> rows, Biome biome = Biome.Forest)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0 || rows[0].Length == 0)
+        {
+            throw new FormatException($"Grid '{id}' is empty.");
+        }
+
+        int width = rows[0].Length;
+        var grid = new char[rows.Count][];
+        Cell? firstAir = null;
+        for (int y = 0; y < rows.Count; y++)
+        {
+            if (rows[y].Length != width)
+            {
+                throw new FormatException($"Grid '{id}' row {y} is {rows[y].Length} wide, expected {width}.");
+            }
+
+            grid[y] = rows[y].ToCharArray();
+            for (int x = 0; x < width; x++)
+            {
+                char c = grid[y][x];
+                if (c is not ('#' or '=' or 'H' or 'L' or '.' or '/' or '\\' or '{' or '}'))
+                {
+                    throw new FormatException($"Grid '{id}' has a non-terrain symbol '{c}' at ({x}, {y}).");
+                }
+
+                if (c == '.' && firstAir is null)
+                {
+                    firstAir = new Cell(x, y);
+                }
+            }
+        }
+
+        var map = new AreaMap(id, id, biome, null, grid, Array.Empty<MapGate>(), Array.Empty<MapEntity>(), firstAir ?? new Cell(0, 0));
+        CheckSlopes(map);
+        return map;
+    }
+
+    private static void CheckSlopes(AreaMap map)
+    {
+        foreach (SlopeRun run in map.SlopeRuns())
+        {
+            foreach (Cell support in SupportCells(run))
+            {
+                if (map.TileAt(support.X, support.Y) != TileKind.Solid)
+                {
+                    throw new FormatException(
+                        $"Map '{map.Id}' slope at ({run.Start.X}, {run.Start.Y}) needs solid rock at ({support.X}, {support.Y}).");
+                }
+            }
+        }
+    }
 
     /// <summary>Reads a map from its text. Throws <see cref="FormatException"/> with the line number when something is wrong.</summary>
     public static AreaMap Parse(string text)
@@ -335,7 +515,7 @@ public sealed class AreaMap
             for (int x = 0; x < width; x++)
             {
                 char c = rows[y][x];
-                if (c is '#' or '=' or 'H' or 'L' or '.')
+                if (c is '#' or '=' or 'H' or 'L' or '.' or '/' or '\\' or '{' or '}')
                 {
                     continue;
                 }
@@ -407,7 +587,9 @@ public sealed class AreaMap
             throw new FormatException($"Map '{id}' has two gates with the same name.");
         }
 
-        return new AreaMap(id, name, biome.Value, riftId, rows, gates, entities, spawn.Value);
+        var map = new AreaMap(id, name, biome.Value, riftId, rows, gates, entities, spawn.Value);
+        CheckSlopes(map);
+        return map;
     }
 
     private static (int, char, string, string, string, int, int) ParseGateLine(string line, int lineNumber)

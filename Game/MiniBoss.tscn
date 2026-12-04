@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://MiniBoss.cs" id="1_boss"]
 [ext_resource type="Script" path="res://HealthComponent.cs" id="2_health"]
 [ext_resource type="PackedScene" path="res://ItemPickup.tscn" id="3_pickup"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/mini-demon-frames.tres" id="4_frames"]
+[ext_resource type="Script" path="res://Art/MiniBossArt.cs" id="9_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(64, 64)
@@ -20,12 +20,8 @@ PickupScene = ExtResource("3_pickup")
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_body")
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -16)
-scale = Vector2(2, 2)
-sprite_frames = ExtResource("4_frames")
-animation = &"idle"
-autoplay = "idle"
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("9_art")
 
 [node name="SlamWave" type="ColorRect" parent="."]
 visible = false

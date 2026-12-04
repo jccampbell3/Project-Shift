@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://Player.cs" id="1_player"]
 [ext_resource type="Script" path="res://HealthComponent.cs" id="2_health"]
 [ext_resource type="PackedScene" path="res://HUD.tscn" id="3_hud"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Player/player-frames.tres" id="4_frames"]
+[ext_resource type="Script" path="res://Art/PlayerArt.cs" id="4_art"]
 [ext_resource type="PackedScene" path="res://Projectile.tscn" id="5_projectile"]
 [ext_resource type="PackedScene" path="res://SwordWave.tscn" id="6_wave"]
 
@@ -17,12 +17,8 @@ script = ExtResource("1_player")
 ProjectileScene = ExtResource("5_projectile")
 SwordWaveScene = ExtResource("6_wave")
 
-[node name="Sprite" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -14)
-scale = Vector2(2, 2)
-sprite_frames = ExtResource("4_frames")
-animation = &"idle"
-autoplay = "idle"
+[node name="Art" type="Node2D" parent="."]
+script = ExtResource("4_art")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_body")

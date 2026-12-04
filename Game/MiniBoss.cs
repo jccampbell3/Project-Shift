@@ -337,22 +337,18 @@ public partial class MiniBoss : CharacterBody2D
     }
 
     /// <summary>
-    /// The demon art faces left, so it is mirrored when facing right. It rolls up into its "run"
-    /// animation while charging and stands in "idle" otherwise. Only the look changes.
+    /// The drawn demon faces the player and leans in low while charging. Only the look changes.
     /// </summary>
     private void UpdateAnimation(BossAttackPattern pattern)
     {
-        if (_visual is not AnimatedSprite2D sprite)
+        if (_visual is not MiniBossArt art)
         {
             return;
         }
 
-        sprite.FlipH = _facing > 0;
-        string animation = pattern.IsAttacking && pattern.CurrentAttack == BossAttack.Charge ? "run" : "idle";
-        if (sprite.Animation != animation)
-        {
-            sprite.Play(animation);
-        }
+        art.Facing = _facing;
+        art.Charging = pattern.IsAttacking && pattern.CurrentAttack == BossAttack.Charge;
+        art.Moving = Mathf.Abs(Velocity.X) > 5f;
     }
 
     private void ShowSlamWave()

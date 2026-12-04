@@ -126,6 +126,7 @@ public partial class Enemy : CharacterBody2D
         _ledgeRay = GetNode<RayCast2D>("LedgeRay");
         _contactArea = GetNode<Area2D>("ContactArea");
         _visual = GetNode<CanvasItem>("Visual");
+        GroundMovement.Apply(this);
         _baseColor = VisualTint.Get(_visual);
         Vector2 bodySize = ((RectangleShape2D)GetNode<CollisionShape2D>("Shape").Shape).Size;
         _halfWidth = bodySize.X / 2f;
@@ -194,10 +195,11 @@ public partial class Enemy : CharacterBody2D
         Velocity = velocity;
         MoveAndSlide();
 
-        // The slime art faces left, so mirror it while walking right.
-        if (_visual is AnimatedSprite2D sprite)
+        // The drawn art faces the way the enemy is going and strides while it moves.
+        if (_visual is EnemyArt art)
         {
-            sprite.FlipH = Direction > 0;
+            art.Facing = Direction;
+            art.Moving = Mathf.Abs(Velocity.X) > 5f;
         }
 
         DamageTouchingPlayer();

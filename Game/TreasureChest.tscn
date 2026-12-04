@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
+[ext_resource type="Script" path="res://Art/PropArt.cs" id="90_prop"]
 [ext_resource type="Script" path="res://TreasureChestView.cs" id="1_chest"]
-[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Props/crate.png" id="2_crate"]
 [ext_resource type="PackedScene" path="res://ItemPickup.tscn" id="3_pickup"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_range"]
@@ -17,11 +17,9 @@ PickupScene = ExtResource("3_pickup")
 position = Vector2(0, -48)
 shape = SubResource("RectangleShape2D_range")
 
-[node name="Visual" type="Sprite2D" parent="."]
-modulate = Color(1.5, 1.2, 0.45, 1)
-position = Vector2(0, -16)
-scale = Vector2(2, 2)
-texture = ExtResource("2_crate")
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("90_prop")
+Kind = 4
 
 [node name="Label" type="Label" parent="."]
 offset_left = -60.0

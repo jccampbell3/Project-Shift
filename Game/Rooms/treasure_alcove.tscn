@@ -1,20 +1,13 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Rooms/RiftRoom.cs" id="1_room"]
-[ext_resource type="Texture2D" path="res://Assets/SuperGrottoEscape/Environment/ruins-block-2x.png" id="90_ruins"]
 [ext_resource type="PackedScene" path="res://TreasureChest.tscn" id="5_chest"]
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_552x64"]
-size = Vector2(552, 64)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_120x24"]
 size = Vector2(120, 24)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_200x24"]
 size = Vector2(200, 24)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_96x64"]
-size = Vector2(96, 64)
 
 [node name="TreasureAlcove" type="Node2D"]
 script = ExtResource("1_room")
@@ -26,6 +19,7 @@ Tags = PackedStringArray("side", "treasure")
 Doors = 15
 WidthCells = 1
 ShaftHeight = 0
+Terrain = PackedStringArray("###########################################################################", "###########################################################################", "...}##########################{............}##########################{....", "....}########################{..............}########################{.....", ".....}######################{................}######################{......", "......}####################{..................}####################{.......", ".......}##################{....................}##################{........", "........}################{......................}################{.........", ".........}##############{........................}##############{..........", "..........}############{..........................}############{...........", "...........}##########{............................}##########{............", "............}########{..............................}########{.............", ".....................................................}######{..............", "......................................................}####{...............", ".......................................................}##{................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", "...........................................................................", ".........../########\\........................./###\\........................", "........../##########\\......................./#####\\.......................", "##################################......###################################", "##################################......###################################", "##################################......###################################", "##################################......###################################")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 z_index = -1
@@ -44,40 +38,6 @@ text = "treasure_alcove"
 
 [node name="World" type="Node2D" parent="."]
 
-[node name="Floor1" type="StaticBody2D" parent="World"]
-position = Vector2(276, 132)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Floor1"]
-shape = SubResource("RectangleShape2D_552x64")
-
-[node name="Visual" type="TextureRect" parent="World/Floor1"]
-offset_left = -276
-offset_top = -32
-offset_right = 276
-offset_bottom = 32
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="Floor2" type="StaticBody2D" parent="World"]
-position = Vector2(924, 132)
-
-[node name="Shape" type="CollisionShape2D" parent="World/Floor2"]
-shape = SubResource("RectangleShape2D_552x64")
-
-[node name="Visual" type="TextureRect" parent="World/Floor2"]
-offset_left = -276
-offset_top = -32
-offset_right = 276
-offset_bottom = 32
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
 [node name="Platform1" type="StaticBody2D" parent="World"]
 position = Vector2(180, 30)
 
@@ -85,51 +45,12 @@ position = Vector2(180, 30)
 shape = SubResource("RectangleShape2D_120x24")
 one_way_collision = true
 
-[node name="Visual" type="TextureRect" parent="World/Platform1"]
-offset_left = -60
-offset_top = -12
-offset_right = 60
-offset_bottom = 12
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
 [node name="Platform2" type="StaticBody2D" parent="World"]
 position = Vector2(330, -40)
 
 [node name="Shape" type="CollisionShape2D" parent="World/Platform2"]
 shape = SubResource("RectangleShape2D_200x24")
 one_way_collision = true
-
-[node name="Visual" type="TextureRect" parent="World/Platform2"]
-offset_left = -100
-offset_top = -12
-offset_right = 100
-offset_bottom = 12
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
-
-[node name="DownPlug" type="StaticBody2D" parent="World"]
-position = Vector2(600, 132)
-
-[node name="Shape" type="CollisionShape2D" parent="World/DownPlug"]
-shape = SubResource("RectangleShape2D_96x64")
-
-[node name="Visual" type="TextureRect" parent="World/DownPlug"]
-offset_left = -48
-offset_top = -32
-offset_right = 48
-offset_bottom = 32
-mouse_filter = 2
-texture = ExtResource("90_ruins")
-texture_repeat = 2
-expand_mode = 1
-stretch_mode = 1
 
 [node name="EnemySpawns" type="Node2D" parent="."]
 

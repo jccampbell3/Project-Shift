@@ -12,7 +12,6 @@ public partial class RewardShrine : Area2D
     /// <summary>Group every reward shrine joins, so the player can find the one in range.</summary>
     public const string GroupName = "reward_shrines";
 
-    private static readonly Color UsedTint = new(0.45f, 0.45f, 0.5f, 0.8f);
 
     private Label _prompt = null!;
     private PowerUpPanel _panel = null!;
@@ -84,8 +83,7 @@ public partial class RewardShrine : Area2D
     private void MarkUsed()
     {
         IsClaimed = true;
-        GetNode<Sprite2D>("Sprite").Modulate = UsedTint;
-        GetNode<ColorRect>("Glow").Visible = false;
+        GetNode<PropArt>("Sprite").Used = true;
         _prompt.Text = "The shrine is quiet";
     }
 

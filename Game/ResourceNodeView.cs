@@ -122,6 +122,10 @@ public partial class ResourceNodeView : Area2D
         ResourceNodeState state = Node.State;
 
         VisualTint.Set(_visual, state == ResourceNodeState.Depleted ? DepletedColor : ReadyColor);
+        if (_visual is ResourceArt art)
+        {
+            art.Depleted = state == ResourceNodeState.Depleted;
+        }
 
         _progressBar.Visible = state == ResourceNodeState.Gathering;
         _progressBar.Value = Node.Progress;

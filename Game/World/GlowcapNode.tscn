@@ -8,5 +8,8 @@ ItemName = "Glowcap"
 BaseGatherTime = 3.0
 RespawnTime = 10.0
 XpReward = 5
-ReadyColor = Color(0.45, 1.4, 1.6, 1)
-DepletedColor = Color(0.2, 0.3, 0.35, 1)
+
+[node name="Visual" parent="." index="1"]
+Look = 3
+Main = Color(0.45, 0.9, 1, 1)
+Accent = Color(0.95, 0.85, 1, 1)

@@ -1,11 +1,14 @@
 using Godot;
 using Shift.Core;
+using Shift.Core.World;
 
 /// <summary>
 /// The hub overworld, the safe centre of the world. Places the player at the spawn point when the hub loads (or beside
 /// the rift they just came out of, or at the gate they walked in through), sends them back there if they ever fall into
 /// the kill zone below the map, and opens the bank screen when the player uses a bank chest and the shop screen when
 /// they use the shop stall, and the crafting screen when they use the workbench. Gates at each end lead west to Whisperwood and east to the Echo Caves.
+/// The ground is built from <see cref="HubLayout"/> on the same grid as the overworld: a raised terrace in the west, a
+/// hollow under a rock ledge, small hills and a dip under floating ledges in the east.
 /// The hub has no enemies, so nothing can kill the player here. The game auto-saves every time the hub loads.
 /// </summary>
 public partial class Hub : Node2D
@@ -55,6 +58,11 @@ public partial class Hub : Node2D
                 bench.Opened += inventory => _craftingPanel.Open(bench.Workbench, inventory, _player);
             }
         }
+
+        // The ground: natural rock with a terrace, hills, a hollow and floating ledges (see HubLayout).
+        TerrainBuilder.Build(
+            GetNode<Node2D>("World"), HubLayout.ToMap(), new Vector2(HubLayout.OriginX, HubLayout.OriginY), TerrainStyle.Hub,
+            outsideSolid: false);
 
         RespawnPlayer();
 

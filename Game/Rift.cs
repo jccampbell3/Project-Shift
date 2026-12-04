@@ -13,7 +13,6 @@ public partial class Rift : Area2D
     public const string GroupName = "rifts";
 
     private static readonly Color SpecialGlow = new(1f, 0.82f, 0.3f, 0.85f);
-    private static readonly Color SpecialTint = new(1.25f, 1.1f, 0.6f);
 
     private Label _prompt = null!;
 
@@ -72,8 +71,7 @@ public partial class Rift : Area2D
     {
         RiftId = specialRiftId;
         IsSpecial = true;
-        GetNode<ColorRect>("Glow").Color = SpecialGlow;
-        GetNode<Sprite2D>("Shrine").Modulate = SpecialTint;
+        GetNode<PropArt>("Shrine").Special = true;
         GetNode<Label>("Label").Text = "Special Rift";
         GetNode<Label>("Label").Modulate = SpecialGlow with { A = 1f };
         GetNode<Label>("Prompt").Text = "[E] Enter Special Rift";

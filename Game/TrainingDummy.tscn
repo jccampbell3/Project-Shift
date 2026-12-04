@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://TrainingDummy.cs" id="1_dummy"]
 [ext_resource type="Script" path="res://HealthComponent.cs" id="2_health"]
-[ext_resource type="SpriteFrames" path="res://Assets/SuperGrottoEscape/Enemies/skeleton-idle-frames.tres" id="3_frames"]
+[ext_resource type="Script" path="res://Art/DummyArt.cs" id="9_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_dummy"]
 size = Vector2(32, 48)
@@ -13,12 +13,8 @@ script = ExtResource("1_dummy")
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_dummy")
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -8)
-scale = Vector2(2, 2)
-sprite_frames = ExtResource("3_frames")
-animation = &"idle"
-autoplay = "idle"
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("9_art")
 
 [node name="Label" type="Label" parent="."]
 offset_left = -40.0
