@@ -47,6 +47,14 @@ public sealed class PowerUpSave
     public int Count { get; set; }
 }
 
+/// <summary>The story flags in a save file.</summary>
+public sealed class StorySave
+{
+    public bool IntroSeen { get; set; }
+
+    public bool FirstBossBeaten { get; set; }
+}
+
 /// <summary>What <see cref="SaveData.ApplyTo"/> did. Warnings list anything in the save it skipped or fixed.</summary>
 public sealed record SaveApplyReport(IReadOnlyList<string> Warnings);
 
@@ -62,9 +70,9 @@ public sealed class SaveData
     /// <remarks>
     /// Version 2 added <see cref="CurrentArea"/> and <see cref="HubTeleportCooldown"/>; version 3 added
     /// <see cref="PowerUps"/>; version 4 added <see cref="Milestones"/> and <see cref="CraftedGear"/>; version 5 added
-    /// <see cref="TutorialDone"/>. Older saves still load.
+    /// <see cref="TutorialDone"/>; version 6 added <see cref="Story"/>. Older saves still load.
     /// </remarks>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -106,6 +114,12 @@ public sealed class SaveData
     public bool TutorialIsDone => TutorialDone ?? true;
 
     /// <summary>
+    /// The story flags (intro seen, first guardian beaten). Null in saves older than version 6: those players are
+    /// past the start, so the intro counts as seen and no guardian as beaten.
+    /// </summary>
+    public StorySave? Story { get; set; }
+
+    /// <summary>
     /// A save for a brand-new game with these skills and upgrade tracks: every skill at level 1 with no XP and the
     /// starting level cap, every upgrade at tier 0, the starting number of empty inventory slots, an empty bank and
     /// keep slots, no power-ups, milestones or crafted gear, no hub teleport cooldown, and the hub as the area.
@@ -128,6 +142,7 @@ public sealed class SaveData
             CurrentArea = AreaLoader.HubId,
             HubTeleportCooldown = 0f,
             TutorialDone = false,
+            Story = new StorySave(),
         };
     }
 
@@ -136,12 +151,13 @@ public sealed class SaveData
     /// is in, <paramref name="hubTeleportCooldown"/> the seconds left on the hub teleport and
     /// <paramref name="powerUps"/> the power-ups earned from special rifts, <paramref name="milestones"/> the unlocked
     /// skill milestones, <paramref name="gear"/> the crafted permanent gear and <paramref name="tutorial"/> the mini
-    /// tutorial (only whether it is done is kept; without one the save says it is done).
+    /// tutorial (only whether it is done is kept; without one the save says it is done) and <paramref name="story"/> the
+    /// story flags (left out of the save when not given).
     /// </summary>
     public static SaveData Capture(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop,
         string? currentArea = null, float hubTeleportCooldown = 0f, PowerUps? powerUps = null,
-        Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null)
+        Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null, StoryFlags? story = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -173,6 +189,7 @@ public sealed class SaveData
             Milestones = milestones?.UnlockedIds.Select(id => (string?)id).ToList() ?? new(),
             CraftedGear = gear?.OwnedIds.Select(id => (string?)id).ToList() ?? new(),
             TutorialDone = tutorial?.IsDone ?? true,
+            Story = story is null ? null : new StorySave { IntroSeen = story.IntroSeen, FirstBossBeaten = story.FirstBossBeaten },
         };
     }
 
@@ -183,11 +200,13 @@ public sealed class SaveData
     /// throws. Skills and upgrades the save doesn't mention keep their current values. When
     /// <paramref name="powerUps"/> is given, its counts are reset and then read from the save. The same goes for
     /// <paramref name="milestones"/> and <paramref name="gear"/>. When <paramref name="tutorial"/> is given it is
-    /// marked done or started from the first step, following <see cref="TutorialIsDone"/>.
+    /// marked done or started from the first step, following <see cref="TutorialIsDone"/>. When <paramref name="story"/>
+    /// is given its flags are set from <see cref="Story"/> (a save without it: intro seen, no guardian beaten).
     /// </summary>
     public SaveApplyReport ApplyTo(
         SkillSet skills, Inventory inventory, Bank bank, KeepSlots keepSlots, Shop shop, ItemCatalog catalog,
-        PowerUps? powerUps = null, Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null)
+        PowerUps? powerUps = null, Milestones? milestones = null, CraftedGear? gear = null, Tutorial? tutorial = null,
+        StoryFlags? story = null)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(inventory);
@@ -230,6 +249,7 @@ public sealed class SaveData
         }
 
         tutorial?.Restore(TutorialIsDone);
+        story?.Restore(Story?.IntroSeen ?? true, Story?.FirstBossBeaten ?? false);
 
         inventory.Clear();
         if (InventorySlotCount > inventory.SlotCount)

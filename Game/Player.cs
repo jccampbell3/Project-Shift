@@ -504,7 +504,7 @@ public partial class Player : CharacterBody2D
     }
 
     /// <summary>
-    /// Interacts with whatever is in range. A bank chest in range opens first, then a shop stall, then the workbench, then a rift is entered
+    /// Interacts with whatever is in range. A bank chest in range opens first, then the Warden talks, then a shop stall, then the workbench, then a rift is entered
     /// or a rift exit is used; otherwise the player starts gathering from the closest resource node, using the skill that node asks for.
     /// Returns the gather result, or null if nothing was gathered.
     /// </summary>
@@ -514,6 +514,13 @@ public partial class Player : CharacterBody2D
         if (chest != null)
         {
             chest.Open(Inventory);
+            return Interacted();
+        }
+
+        Warden? warden = FindInRange<Warden>(Warden.GroupName, w => w.PlayerInRange);
+        if (warden != null)
+        {
+            warden.Talk(this);
             return Interacted();
         }
 
